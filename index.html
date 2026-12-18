@@ -1,0 +1,845 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prompter</title>
+<meta name="claude:search" content="Prompter is a macOS-style teleprompter app. You write or paste scripts in a library with a translucent sidebar, then read them on a black prompting screen that auto-scrolls or follows your voice. It has a floating notch-style window, mirroring for teleprompter glass, speed and size controls, and keyboard shortcuts.">
+<meta name="theme-color" content="#1e1e20">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{color-scheme:dark;--sf:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display","Inter","Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;--bg:#1e1e20;--sb:rgba(36,36,40,.6);--ink:#f5f5f7;--ink2:#98989f;--ink3:#636366;--line:rgba(255,255,255,.09);--fill:rgba(255,255,255,.08);--fill2:rgba(255,255,255,.14);--accent:#0a84ff;--sheet:#2a2a2d}
+@media (prefers-color-scheme:light){:root:not([data-theme=dark]){color-scheme:light;--bg:#fff;--sb:rgba(238,236,244,.66);--ink:#1d1d1f;--ink2:#6e6e73;--ink3:#aeaeb2;--line:rgba(0,0,0,.09);--fill:rgba(0,0,0,.05);--fill2:rgba(0,0,0,.09);--accent:#007aff;--sheet:#fff}}
+:root[data-theme=light]{color-scheme:light;--bg:#fff;--sb:rgba(238,236,244,.66);--ink:#1d1d1f;--ink2:#6e6e73;--ink3:#aeaeb2;--line:rgba(0,0,0,.09);--fill:rgba(0,0,0,.05);--fill2:rgba(0,0,0,.09);--accent:#007aff;--sheet:#fff}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;overflow:hidden;font:13px/1.4 var(--sf);color:var(--ink);-webkit-font-smoothing:antialiased;background:radial-gradient(55% 75% at 0% 0%,#3d63dd 0,transparent 62%),radial-gradient(50% 70% at 0% 100%,#d6336c 0,transparent 62%),radial-gradient(70% 60% at 25% 55%,#7048e8 0,transparent 72%),#1b1236}
+body.pip{background:#000}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#app{display:grid;grid-template-columns:264px minmax(0,1fr);height:100dvh;transition:grid-template-columns .25s ease}
+#app.nosb{grid-template-columns:0 minmax(0,1fr)}
+#sidebar{display:flex;flex-direction:column;overflow:hidden;background:var(--sb);-webkit-backdrop-filter:blur(40px) saturate(180%);backdrop-filter:blur(40px) saturate(180%);border-right:.5px solid var(--line)}
+.lights{display:flex;gap:8px;align-items:center;height:52px;padding:0 18px;flex:none}
+.light{width:12px;height:12px;border-radius:50%;border:0;padding:0;display:grid;place-items:center;font:700 9px/1 var(--sf);color:transparent;box-shadow:inset 0 0 0 .5px rgba(0,0,0,.2)}
+.light.red{background:#ff5f57}.light.yellow{background:#febc2e}.light.green{background:#28c840}
+.lights:hover .light{color:rgba(0,0,0,.55)}
+.sb-head{display:flex;align-items:center;justify-content:space-between;padding:0 12px 6px 18px;font-weight:600;font-size:11px;color:var(--ink2)}
+.icon-btn{width:30px;height:30px;border-radius:7px;border:0;background:transparent;display:grid;place-items:center;color:var(--ink2)}
+.icon-btn:hover{background:var(--fill);color:var(--ink)}
+.icon-btn svg{width:18px;height:18px}
+.search{padding:0 12px 10px}
+.search input{width:100%;height:30px;border-radius:8px;border:0;background:var(--fill);padding:0 10px 0 30px;font-size:13px;outline:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238e8e93' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='6.5'/%3E%3Cpath d='m20 20-4.2-4.2'/%3E%3C/svg%3E");background-repeat:no-repeat;background-size:14px;background-position:10px 50%}
+.search input:focus{box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 45%,transparent)}
+#list{list-style:none;margin:0;padding:0 10px;overflow:auto;flex:1}
+#list button{display:block;width:100%;text-align:left;border:0;background:transparent;border-radius:9px;padding:9px 10px;margin-bottom:2px}
+#list button:hover{background:var(--fill)}
+#list b{display:block;font-weight:600;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#list small{display:block;color:var(--ink2);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+#list small time{color:var(--ink);opacity:.75;margin-right:6px}
+#list .sel button{background:var(--accent);color:#fff}
+#list .sel small,#list .sel small time{color:rgba(255,255,255,.8);opacity:1}
+#list .empty{color:var(--ink2);padding:12px 10px}
+.sb-foot{display:flex;gap:6px;padding:10px 12px 14px;border-top:.5px solid var(--line)}
+.ghost{flex:1;height:30px;border-radius:7px;border:0;background:var(--fill);display:flex;align-items:center;justify-content:center;gap:6px;font-size:12px;font-weight:500;cursor:pointer}
+.ghost:hover{background:var(--fill2)}
+
+#main{display:flex;flex-direction:column;background:var(--bg);min-height:0}
+.toolbar{height:52px;flex:none;display:flex;align-items:center;gap:8px;padding:0 14px 0 10px;border-bottom:.5px solid var(--line)}
+.toolbar .lights{padding:0 8px;height:auto;display:none}
+#app.nosb .toolbar .lights{display:flex}
+#title{flex:1;height:32px;border:0;background:transparent;font-size:15px;font-weight:650;outline:none;padding:0 6px;border-radius:6px}
+#title:focus{background:var(--fill)}
+.btn{height:30px;padding:0 12px;border-radius:7px;border:0;background:var(--fill);font-size:13px;font-weight:500;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.btn:hover{background:var(--fill2)}
+.btn.primary{background:var(--accent);color:#fff;padding:0 14px;box-shadow:0 1px 2px rgba(0,0,0,.25)}
+.btn.primary:hover{filter:brightness(1.08)}
+.btn svg{width:14px;height:14px}
+#editor{flex:1;display:flex;flex-direction:column;min-height:0;position:relative}
+#body{flex:1;width:100%;max-width:780px;margin:0 auto;padding:36px 36px 60px;border:0;background:transparent;resize:none;outline:none;font:17px/1.75 var(--sf);letter-spacing:-.005em}
+#body::placeholder{color:var(--ink3)}
+#editor.drop::after{content:"Drop a .txt file to import it";position:absolute;inset:12px;border:2px dashed var(--accent);border-radius:14px;display:grid;place-items:center;font-size:15px;font-weight:600;color:var(--accent);background:color-mix(in srgb,var(--bg) 85%,transparent)}
+.status{height:30px;flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 16px;border-top:.5px solid var(--line);color:var(--ink2);font-size:12px;font-variant-numeric:tabular-nums}
+kbd{font:500 11px var(--sf);padding:1px 5px;border-radius:4px;background:var(--fill2)}
+@media (max-width:760px){
+  #app,#app.nosb{grid-template-columns:minmax(0,1fr)}
+  #sidebar{position:fixed;inset:0 auto 0 0;width:min(300px,86vw);z-index:20;transform:translateX(-105%);transition:transform .25s ease;background:color-mix(in srgb,var(--bg) 70%,transparent)}
+  #app.sbopen #sidebar{transform:none;box-shadow:0 0 60px rgba(0,0,0,.5)}
+  .toolbar .hide-s,.status .hide-s{display:none}
+  #body{padding:22px 18px 40px}
+}
+</style>
+
+<div id="app">
+  <aside id="sidebar" aria-label="Scripts">
+    <div class="lights">
+      <button class="light red" data-light="red" title="Close prompter" aria-label="Close prompter">×</button>
+      <button class="light yellow" data-light="yellow" title="Hide sidebar" aria-label="Hide sidebar">−</button>
+      <button class="light green" data-light="green" title="Full screen" aria-label="Full screen">+</button>
+    </div>
+    <div class="sb-head"><span>Scripts</span><button class="icon-btn" id="newBtn" title="New script" aria-label="New script"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button></div>
+    <div class="search"><input id="search" type="search" placeholder="Search" aria-label="Search scripts"></div>
+    <ul id="list"></ul>
+    <div class="sb-foot">
+      <label class="ghost" title="Import a .txt file">Import<input type="file" id="importFile" accept=".txt,.md,text/plain" hidden></label>
+      <button class="ghost" id="exportBtn" title="Download as .txt">Export</button>
+    </div>
+  </aside>
+
+  <main id="main">
+    <header class="toolbar">
+      <div class="lights">
+        <button class="light red" data-light="red" aria-label="Close prompter">×</button>
+        <button class="light yellow" data-light="yellow" aria-label="Show sidebar">−</button>
+        <button class="light green" data-light="green" aria-label="Full screen">+</button>
+      </div>
+      <button class="icon-btn" id="sbBtn" title="Toggle sidebar" aria-label="Toggle sidebar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="15" rx="3"/><path d="M9.5 4.5v15"/></svg></button>
+      <input id="title" aria-label="Script title" placeholder="Untitled script" autocomplete="off">
+      <button class="btn hide-s" id="copyBtn">Copy</button>
+      <button class="btn hide-s" id="delBtn">Delete</button>
+      <button class="btn primary" id="startBtn" title="Start prompting (Ctrl/⌘ + Enter)"><svg viewBox="0 0 24 24"><path d="M7 4.5v15l12.5-7.5z" fill="currentColor"/></svg>Start</button>
+    </header>
+    <section id="editor">
+      <textarea id="body" aria-label="Script" spellcheck="true" placeholder="Write or paste your script here…"></textarea>
+      <footer class="status"><span id="stats"></span><span class="hide-s"><kbd>Ctrl/⌘</kbd> + <kbd>Enter</kbd> to start · <kbd>?</kbd> shortcuts</span></footer>
+    </section>
+  </main>
+</div>
+
+<style>
+#prompter{position:fixed;inset:0;z-index:50;background:var(--pbg);color:var(--pink);--fs:56px;--lh:1.35;--w:78%;--al:left;--k:1;--gy:33%;--lhpx:76px;--nw:620px;--nh:190px;font-family:var(--pf);-webkit-font-smoothing:antialiased;user-select:none}
+#prompter.t-dark{--pbg:#000;--pink:#fff;--pdim:rgba(255,255,255,.3)}
+#prompter.t-light{--pbg:#fff;--pink:#111;--pdim:rgba(0,0,0,.28)}
+#prompter.t-amber{--pbg:#0a0a0a;--pink:#ffd60a;--pdim:rgba(255,214,10,.32)}
+#prompter.f-sans{--pf:var(--sf)}
+#prompter.f-round{--pf:"SF Pro Rounded",ui-rounded,"Nunito","Varela Round",var(--sf)}
+#prompter.f-serif{--pf:"New York","Iowan Old Style","Charter",Georgia,serif}
+#prompter.f-mono{--pf:"SF Mono",ui-monospace,Menlo,Consolas,monospace}
+#prompter.compact{--k:.5}
+.clip{position:absolute;inset:0;overflow:hidden;border-radius:inherit}
+#scroller{position:absolute;inset:0;overflow-y:auto;scrollbar-width:none;cursor:default}
+#scroller::-webkit-scrollbar{display:none}
+#text{width:var(--w);margin:0 auto;font-size:calc(var(--fs) * var(--k));line-height:var(--lh);font-weight:650;letter-spacing:-.012em;text-align:var(--al);overflow-wrap:break-word}
+#prompter.f-serif #text{font-weight:500;letter-spacing:0}
+#prompter.f-mono #text{font-weight:500;letter-spacing:-.02em}
+#text p{margin:0}
+#text p.gap{height:calc(var(--lh) * .55em)}
+#text .w{transition:color .25s}
+#text .w.said{color:var(--pdim)}
+#prompter.nosaid #text .w.said{color:inherit}
+#text .cue{display:inline-block;font-size:.5em;font-weight:600;font-style:italic;color:#ff9f0a;opacity:.85;vertical-align:middle;padding:0 .3em}
+.guide{position:absolute;left:0;right:0;top:var(--gy);height:0;pointer-events:none}
+.guide::before{content:"";position:absolute;left:0;right:0;top:calc(var(--lhpx) / -2);height:var(--lhpx);background:color-mix(in srgb,var(--pink) 5%,transparent)}
+.tri{position:absolute;top:-9px;border:9px solid transparent}
+.tri.l{left:10px;border-left:13px solid #ff9f0a;border-right:0}
+.tri.r{right:10px;border-right:13px solid #ff9f0a;border-left:0}
+#prompter.noguide .guide{display:none}
+.fade{position:absolute;left:0;right:0;pointer-events:none}
+.fade.top{top:0;height:24%;background:linear-gradient(var(--pbg) 10%,transparent)}
+.fade.bot{bottom:0;height:34%;background:linear-gradient(transparent,var(--pbg) 92%)}
+#prompter.nofade .fade{display:none}
+.progress{position:absolute;left:0;right:0;top:0;height:3px;background:color-mix(in srgb,var(--pink) 8%,transparent)}
+.progress i{display:block;height:100%;width:0;background:var(--accent)}
+#count{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;font:700 min(34vh,200px)/1 var(--sf)}
+#count span{animation:pop 1s ease both;text-shadow:0 0 60px rgba(10,132,255,.5)}
+@keyframes pop{0%{transform:scale(.6);opacity:0}25%{transform:scale(1);opacity:1}85%{opacity:1}100%{transform:scale(1.15);opacity:0}}
+#hint{position:absolute;left:50%;top:calc(var(--gy) + var(--lhpx) * .5 + 18px);transform:translateX(-50%);font:500 13px var(--sf);color:var(--pdim);pointer-events:none;white-space:nowrap}
+#hint kbd{background:color-mix(in srgb,var(--pink) 14%,transparent);color:var(--pink)}
+.plights{position:absolute;top:16px;left:18px;z-index:3;transition:opacity .3s;height:auto;padding:0}
+#live{position:absolute;top:14px;right:16px;z-index:3;display:flex;align-items:center;gap:8px;max-width:min(420px,70%);padding:6px 12px 6px 10px;border-radius:999px;background:rgba(30,30,32,.75);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);color:#f5f5f7;font:500 12px var(--sf);border:.5px solid rgba(255,255,255,.12)}
+#live i{width:8px;height:8px;border-radius:50%;background:#ff453a;flex:none;animation:pulse 1.4s ease-in-out infinite}
+#live.paused i{background:#8e8e93;animation:none}
+#live span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#a1a1a6}
+#live b{font-weight:600;flex:none}
+@keyframes pulse{50%{opacity:.35}}
+
+#hud{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);z-index:4;display:flex;align-items:center;gap:2px;padding:6px;border-radius:18px;background:rgba(28,28,30,.74);-webkit-backdrop-filter:blur(30px) saturate(180%);backdrop-filter:blur(30px) saturate(180%);border:.5px solid rgba(255,255,255,.13);box-shadow:0 12px 40px rgba(0,0,0,.45);color:#f5f5f7;font:13px var(--sf);transition:opacity .3s,transform .3s;max-width:calc(100% - 16px)}
+.hb{width:36px;height:36px;border-radius:10px;border:0;background:transparent;display:grid;place-items:center;flex:none;padding:0}
+.hb:hover{background:rgba(255,255,255,.1)}
+.hb.on{color:#0a84ff;background:rgba(10,132,255,.14)}
+.hb svg{width:19px;height:19px}
+.hb.play{width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.14);margin:0 2px}
+.hb.play:hover{background:rgba(255,255,255,.22)}
+.hb.play svg{width:22px;height:22px}
+.hb.txt{font-weight:600;width:32px}
+.sep{width:1px;height:22px;background:rgba(255,255,255,.14);margin:0 5px;flex:none}
+.spd{display:flex;flex-direction:column;align-items:center;min-width:44px;line-height:1.05}
+.spd b{font-size:14px;font-weight:650;font-variant-numeric:tabular-nums}
+.spd small{font-size:10px;color:#98989f}
+.meta{display:flex;flex-direction:column;padding:0 8px;min-width:76px;font-variant-numeric:tabular-nums;line-height:1.15}
+.meta b{font-size:14px;font-weight:600}
+.meta small{font-size:11px;color:#98989f}
+#prompter.idle #hud,#prompter.idle .plights{opacity:0;pointer-events:none}
+#prompter.idle #hud{transform:translate(-50%,10px)}
+#prompter.idle,#prompter.idle #scroller{cursor:none}
+#prompter.compact .x{display:none}
+#prompter.compact #hud{bottom:10px;padding:4px;border-radius:14px}
+#prompter.compact .hb{width:32px;height:32px}
+#prompter.compact .hb.play{width:38px;height:38px}
+#prompter.compact .plights,#prompter.in-pip .plights{display:none}
+#prompter.compact #count{font-size:min(60vh,110px)}
+#prompter.compact .tri{transform:scale(.7)}
+#prompter.compact #live{top:8px;right:8px}
+#prompter.compact #hint{font-size:12px}
+
+#prompter.notch{inset:0 auto auto 50%;width:var(--nw);max-width:96vw;height:var(--nh);transform:translateX(-50%);border-radius:0 0 26px 26px;box-shadow:0 18px 50px rgba(0,0,0,.55)}
+#prompter.notch::before,#prompter.notch::after{content:"";position:absolute;top:0;width:18px;height:18px}
+#prompter.notch::before{left:-18px;background:radial-gradient(circle at 0 100%,transparent 17.5px,var(--pbg) 18px)}
+#prompter.notch::after{right:-18px;background:radial-gradient(circle at 100% 100%,transparent 17.5px,var(--pbg) 18px)}
+#prompter.notch #hud{top:calc(100% + 12px);bottom:auto}
+#prompter.notch.idle #hud{transform:translate(-50%,-8px)}
+#prompter.notch .progress{display:none}
+#prompter.notch #live{top:auto;bottom:8px;right:50%;transform:translateX(50%);padding:3px 10px;font-size:11px}
+
+#panel{position:absolute;right:16px;bottom:86px;z-index:5;width:316px;max-height:calc(100% - 110px);overflow:auto;padding:6px 14px 12px;border-radius:14px;background:rgba(32,32,35,.86);-webkit-backdrop-filter:blur(30px) saturate(180%);backdrop-filter:blur(30px) saturate(180%);border:.5px solid rgba(255,255,255,.13);box-shadow:0 16px 50px rgba(0,0,0,.5);color:#f5f5f7;font:13px var(--sf);user-select:none}
+#panel h4{margin:12px 0 4px;font-size:11px;font-weight:600;color:#98989f}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:36px;border-bottom:.5px solid rgba(255,255,255,.07)}
+.row:last-child{border:0}
+.row label{display:flex;flex-direction:column;line-height:1.2}
+.row label small{color:#98989f;font-size:11px;font-variant-numeric:tabular-nums}
+.row input[type=range]{width:142px;accent-color:#0a84ff}
+.seg{display:inline-flex;background:rgba(255,255,255,.08);border-radius:8px;padding:2px;gap:1px}
+.seg button{border:0;background:transparent;padding:4px 9px;border-radius:6px;font-size:12px;font-weight:500}
+.seg button.on{background:rgba(255,255,255,.24);box-shadow:0 1px 2px rgba(0,0,0,.3)}
+.sw{appearance:none;-webkit-appearance:none;width:38px;height:22px;border-radius:999px;background:rgba(255,255,255,.18);position:relative;cursor:pointer;margin:0;flex:none;transition:background .2s}
+.sw::before{content:"";position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.35);transition:transform .2s}
+.sw:checked{background:#30d158}
+.sw:checked::before{transform:translateX(16px)}
+#panel select{background:rgba(255,255,255,.1);border:0;border-radius:7px;height:28px;padding:0 8px;color:#f5f5f7}
+#panel select option{color:#000}
+.reset{width:100%;margin-top:10px;height:32px;border:0;border-radius:8px;background:rgba(255,255,255,.1);font-weight:500}
+#prompter.compact #panel{inset:8px;width:auto;max-height:none}
+#prompter.notch #panel{top:calc(100% + 72px);bottom:auto;right:50%;transform:translateX(50%);max-height:calc(100vh - var(--nh) - 90px)}
+</style>
+
+<div id="prompter" class="t-dark f-sans" hidden>
+  <div class="clip">
+    <div id="scroller"><div id="text"></div></div>
+    <div class="guide"><span class="tri l"></span><span class="tri r"></span></div>
+    <div class="fade top"></div><div class="fade bot"></div>
+    <div class="progress"><i id="prog"></i></div>
+    <div id="hint">Press <kbd>Space</kbd> to start</div>
+    <div id="count"></div>
+  </div>
+  <div class="lights plights">
+    <button class="light red" id="pRed" title="Close (Esc)" aria-label="Close prompter">×</button>
+    <button class="light yellow" id="pYellow" title="Notch mode (N)" aria-label="Notch mode">−</button>
+    <button class="light green" id="pGreen" title="Full screen (F)" aria-label="Full screen">+</button>
+  </div>
+  <div id="live" hidden><i></i><b id="liveState">Listening</b><span id="heard"></span></div>
+  <div id="hud" role="toolbar" aria-label="Prompter controls">
+    <button class="hb x" data-act="restart" data-ic="restart" title="Back to start (R)" aria-label="Back to start"></button>
+    <button class="hb" data-act="back" data-ic="back" title="Back (←)" aria-label="Back"></button>
+    <button class="hb play" data-act="toggle" id="playBtn" data-ic="play" title="Play / pause (Space)" aria-label="Play"></button>
+    <button class="hb" data-act="fwd" data-ic="fwd" title="Forward (→)" aria-label="Forward"></button>
+    <span class="sep x"></span>
+    <button class="hb" data-act="slower" data-ic="minus" title="Slower (↓)" aria-label="Slower"></button>
+    <div class="spd"><b id="spd">3.0</b><small>speed</small></div>
+    <button class="hb" data-act="faster" data-ic="plus" title="Faster (↑)" aria-label="Faster"></button>
+    <span class="sep x"></span>
+    <button class="hb txt x" data-act="smaller" title="Smaller text (−)" aria-label="Smaller text" style="font-size:12px">A</button>
+    <button class="hb txt x" data-act="bigger" title="Bigger text (+)" aria-label="Bigger text" style="font-size:18px">A</button>
+    <button class="hb x" data-act="mirror" id="mirBtn" data-ic="mirror" title="Mirror (M)" aria-label="Mirror"></button>
+    <button class="hb" data-act="voice" id="voiceBtn" data-ic="mic" title="Voice follow (V)" aria-label="Voice follow"></button>
+    <button class="hb" data-act="notch" id="notchBtn" data-ic="notch" title="Notch mode (N)" aria-label="Notch mode"></button>
+    <button class="hb" data-act="float" id="floatBtn" data-ic="pip" title="Float on top of other apps (P)" aria-label="Float window"></button>
+    <button class="hb" data-act="panel" id="panelBtn" data-ic="sliders" title="Settings (S)" aria-label="Settings"></button>
+    <span class="sep x"></span>
+    <div class="meta x"><b id="elapsed">0:00</b><small id="remain">−0:00 left</small></div>
+    <button class="hb" data-act="close" data-ic="close" title="Close (Esc)" aria-label="Close"></button>
+  </div>
+
+  <div id="panel" hidden>
+    <h4>Text</h4>
+    <div class="row"><label>Size<small data-out="fontSize"></small></label><input type="range" data-k="fontSize" min="20" max="140" step="2"></div>
+    <div class="row"><label>Line spacing<small data-out="lineHeight"></small></label><input type="range" data-k="lineHeight" min="1" max="2" step="0.05"></div>
+    <div class="row"><label>Width<small data-out="width"></small></label><input type="range" data-k="width" min="40" max="100" step="1"></div>
+    <div class="row"><span>Font</span><div class="seg" data-k="font"><button data-v="sans">Sans</button><button data-v="round">Round</button><button data-v="serif">Serif</button><button data-v="mono">Mono</button></div></div>
+    <div class="row"><span>Align</span><div class="seg" data-k="align"><button data-v="left">Left</button><button data-v="center">Center</button></div></div>
+    <div class="row"><span>Colors</span><div class="seg" data-k="theme"><button data-v="dark">Dark</button><button data-v="light">Light</button><button data-v="amber">Amber</button></div></div>
+    <h4>Scrolling</h4>
+    <div class="row"><label>Speed<small data-out="speed"></small></label><input type="range" data-k="speed" min="0.25" max="10" step="0.25"></div>
+    <div class="row"><label>Reading line<small data-out="guidePos"></small></label><input type="range" data-k="guidePos" min="15" max="60" step="1"></div>
+    <div class="row"><span>Countdown</span><div class="seg" data-k="countdown"><button data-v="0">Off</button><button data-v="3">3 s</button><button data-v="5">5 s</button></div></div>
+    <div class="row"><span>Reading guide</span><input class="sw" type="checkbox" data-k="guide"></div>
+    <div class="row"><span>Fade edges</span><input class="sw" type="checkbox" data-k="fade"></div>
+    <h4>Mirror</h4>
+    <div class="row"><span>Flip horizontally</span><input class="sw" type="checkbox" data-k="mirrorX"></div>
+    <div class="row"><span>Flip vertically</span><input class="sw" type="checkbox" data-k="mirrorY"></div>
+    <h4>Voice follow</h4>
+    <div class="row"><span>Language</span><select data-k="lang" aria-label="Voice language"><option value="en-US">English (US)</option><option value="en-IN">English (India)</option><option value="en-GB">English (UK)</option><option value="hi-IN">Hindi</option><option value="es-ES">Spanish</option><option value="fr-FR">French</option><option value="de-DE">German</option></select></div>
+    <div class="row"><span>Dim words already said</span><input class="sw" type="checkbox" data-k="said"></div>
+    <h4>Notch &amp; floating window</h4>
+    <div class="row"><label>Notch width<small data-out="notchW"></small></label><input type="range" data-k="notchW" min="360" max="1000" step="10"></div>
+    <div class="row"><label>Notch height<small data-out="notchH"></small></label><input type="range" data-k="notchH" min="110" max="420" step="10"></div>
+    <button class="reset" id="resetBtn">Reset to defaults</button>
+  </div>
+</div>
+
+<style>
+.glass{background:rgba(32,32,35,.86);-webkit-backdrop-filter:blur(30px) saturate(180%);backdrop-filter:blur(30px) saturate(180%);border:.5px solid rgba(255,255,255,.13);box-shadow:0 16px 50px rgba(0,0,0,.45);color:#f5f5f7}
+#toast{position:fixed;left:50%;bottom:28px;transform:translate(-50%,20px);z-index:200;padding:10px 16px;border-radius:12px;font-weight:500;max-width:min(520px,92vw);text-align:center;opacity:0;pointer-events:none;transition:opacity .25s,transform .25s}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+#floatNote{position:fixed;right:18px;bottom:18px;z-index:40;display:flex;align-items:center;gap:12px;padding:10px 10px 10px 16px;border-radius:14px}
+#floatNote .btn{background:rgba(255,255,255,.14);color:#fff}
+.scrim{position:fixed;inset:0;z-index:300;background:rgba(0,0,0,.35);display:flex;justify-content:center;align-items:flex-start}
+.sheet{margin-top:10vh;width:min(420px,92vw);border-radius:14px;padding:20px;background:var(--sheet);color:var(--ink);box-shadow:0 30px 80px rgba(0,0,0,.45);border:.5px solid var(--line);animation:drop .2s ease}
+@keyframes drop{from{transform:translateY(-14px);opacity:0}}
+.sheet h3{margin:0 0 6px;font-size:15px}
+.sheet p{margin:0 0 18px;color:var(--ink2)}
+.sheet .acts{display:flex;justify-content:flex-end;gap:8px}
+.btn.danger{background:#ff453a;color:#fff}
+.keys{display:grid;grid-template-columns:auto 1fr;gap:8px 16px;margin:12px 0 18px;align-items:center}
+.keys kbd{justify-self:start;font-size:12px;padding:2px 7px}
+</style>
+<div id="toast" class="glass" role="status" aria-live="polite"></div>
+<div id="floatNote" class="glass" hidden><span>Prompter is floating on top</span><button class="btn" id="bringBack">Bring back</button></div>
+<div class="scrim" id="sheet" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetT"><h3 id="sheetT">Delete this script?</h3><p id="sheetMsg">This can't be undone.</p><div class="acts"><button class="btn" id="sheetNo">Cancel</button><button class="btn danger" id="sheetOk">Delete</button></div></div></div>
+<div class="scrim" id="help" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="helpT"><h3 id="helpT">Keyboard shortcuts</h3>
+  <div class="keys">
+    <kbd>Ctrl/⌘ + Enter</kbd><span>Start prompting</span>
+    <kbd>Space</kbd><span>Play / pause (click the text works too)</span>
+    <kbd>↑ ↓</kbd><span>Faster / slower</span>
+    <kbd>← →</kbd><span>Jump back / forward two lines</span>
+    <kbd>+ −</kbd><span>Bigger / smaller text</span>
+    <kbd>R</kbd><span>Back to the start</span>
+    <kbd>V</kbd><span>Voice follow on / off</span>
+    <kbd>M</kbd><span>Mirror horizontally</span>
+    <kbd>N</kbd><span>Notch mode</span>
+    <kbd>P</kbd><span>Float on top of other apps</span>
+    <kbd>F</kbd><span>Full screen</span>
+    <kbd>S</kbd><span>Settings</span>
+    <kbd>Esc</kbd><span>Close the prompter</span>
+  </div>
+  <div class="acts"><button class="btn primary" id="helpOk">Done</button></div></div></div>
+
+<script>
+(() => {
+'use strict';
+const $ = id => document.getElementById(id);
+const inFrame = (() => { try { return window.self !== window.top; } catch (e) { return true; } })();
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+};
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const uid = () => Math.random().toString(36).slice(2, 9) + Date.now().toString(36);
+const fmt = s => { s = Math.max(0, Math.round(s)); const m = Math.floor(s / 60); return m + ':' + String(s % 60).padStart(2, '0'); };
+
+const ICONS = {
+  restart: '<path d="M4 4.5V9h4.5"/><path d="M5.2 15a7.5 7.5 0 1 0 1.3-7.6L4 9"/>',
+  back: '<path d="M11.5 6.5 6 12l5.5 5.5M18.5 6.5 13 12l5.5 5.5"/>',
+  fwd: '<path d="M12.5 6.5 18 12l-5.5 5.5M5.5 6.5 11 12l-5.5 5.5"/>',
+  play: '<path d="M8 5.2v13.6L19 12z" fill="currentColor" stroke="none"/>',
+  pause: '<rect x="6.5" y="5" width="3.8" height="14" rx="1.2" fill="currentColor" stroke="none"/><rect x="13.7" y="5" width="3.8" height="14" rx="1.2" fill="currentColor" stroke="none"/>',
+  minus: '<path d="M6 12h12"/>',
+  plus: '<path d="M12 6v12M6 12h12"/>',
+  mirror: '<path d="M12 3v18" stroke-dasharray="2 2.4"/><path d="M9 7 4 17h5zM15 7l5 10h-5z"/>',
+  mic: '<rect x="9" y="3" width="6" height="11.5" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>',
+  notch: '<rect x="3" y="4.5" width="18" height="15" rx="3"/><path d="M8.5 4.5v1.8a2 2 0 0 0 2 2h3a2 2 0 0 0 2-2V4.5"/>',
+  pip: '<rect x="3" y="4.5" width="18" height="15" rx="2.6"/><rect x="11.5" y="10.5" width="7" height="6" rx="1.3" fill="currentColor" stroke="none"/>',
+  sliders: '<path d="M4 7.5h9.5M18.5 7.5H20M4 16.5h3.5M12.5 16.5H20"/><circle cx="16" cy="7.5" r="2.3"/><circle cx="10" cy="16.5" r="2.3"/>',
+  close: '<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>'
+};
+const svg = n => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICONS[n]}</svg>`;
+document.querySelectorAll('[data-ic]').forEach(b => b.innerHTML = svg(b.dataset.ic));
+
+/* ---------- settings ---------- */
+const DEF = { fontSize: 56, lineHeight: 1.35, width: 78, speed: 3, align: 'left', font: 'sans', theme: 'dark', mirrorX: false, mirrorY: false, countdown: 3, guide: true, guidePos: 33, fade: true, lang: 'en-US', said: true, notch: false, notchW: 620, notchH: 190 };
+const S = Object.assign({}, DEF, store.get('prompter.settings', {}));
+const saveS = () => store.set('prompter.settings', S);
+
+/* ---------- scripts ---------- */
+const SAMPLE = `Welcome to Prompter.
+
+Paste your script here, then press Start, or hit Ctrl + Enter (Command + Enter on a Mac).
+
+Press Space to play and pause. The up and down arrows change the speed, and plus and minus change the text size. [pause]
+
+Turn on Voice and the text follows you as you speak, so you never have to touch the keyboard.
+
+Click Notch to tuck the prompter under the top of your screen, or Float to pop it into a small window that stays on top of your video call.
+
+Anything in square brackets is a cue. It shows up small and orange so you can see it without reading it out. [smile]
+
+That's it. Look into the camera, take a breath, and go.`;
+
+let scripts = store.get('prompter.scripts', null);
+if (!Array.isArray(scripts) || !scripts.length) scripts = [{ id: uid(), title: 'Welcome to Prompter', body: SAMPLE, updated: Date.now() }];
+let curId = store.get('prompter.current', scripts[0].id);
+if (!scripts.some(s => s.id === curId)) curId = scripts[0].id;
+const cur = () => scripts.find(s => s.id === curId);
+const saveScripts = () => { store.set('prompter.scripts', scripts); store.set('prompter.current', curId); };
+
+const app = $('app'), titleEl = $('title'), bodyEl = $('body');
+
+function when(t) {
+  const d = new Date(t), n = new Date();
+  if (d.toDateString() === n.toDateString()) return d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  const y = new Date(n); y.setDate(n.getDate() - 1);
+  if (d.toDateString() === y.toDateString()) return 'Yesterday';
+  return d.toLocaleDateString([], { day: 'numeric', month: 'short' });
+}
+function renderList() {
+  const q = $('search').value.trim().toLowerCase();
+  const items = [...scripts].sort((a, b) => b.updated - a.updated)
+    .filter(s => !q || (s.title + ' ' + s.body).toLowerCase().includes(q));
+  $('list').innerHTML = items.map(s => {
+    const prev = s.body.replace(/\s+/g, ' ').trim().slice(0, 80) || 'No text';
+    return `<li class="${s.id === curId ? 'sel' : ''}"><button data-id="${esc(s.id)}"><b>${esc(s.title || 'Untitled script')}</b><small><time>${esc(when(s.updated))}</time>${esc(prev)}</small></button></li>`;
+  }).join('') || '<li class="empty">No matching scripts</li>';
+}
+function stats() {
+  const b = bodyEl.value;
+  const w = (b.replace(/\[[^\]]*\]/g, ' ').match(/\S+/g) || []).length;
+  const sec = w / 150 * 60;
+  $('stats').textContent = `${w.toLocaleString()} words · about ${sec < 60 ? Math.max(w ? 5 : 0, Math.round(sec / 5) * 5) + ' sec' : fmt(sec) + ' min'} at 150 wpm`;
+}
+function loadEditor() { const s = cur(); titleEl.value = s.title; bodyEl.value = s.body; stats(); renderList(); }
+function select(id) { curId = id; saveScripts(); loadEditor(); if (open) closePrompter(); app.classList.remove('sbopen'); }
+let saveT;
+function touch() {
+  const s = cur(); s.title = titleEl.value; s.body = bodyEl.value; s.updated = Date.now();
+  stats(); clearTimeout(saveT); saveT = setTimeout(() => { saveScripts(); renderList(); }, 250);
+  if (open) { keepAnchor(() => renderText()); }
+}
+function newScript(title = 'Untitled script', body = '') {
+  const s = { id: uid(), title, body, updated: Date.now() };
+  scripts.push(s); select(s.id);
+  if (!body) { titleEl.focus(); titleEl.select(); } else bodyEl.focus();
+}
+
+$('list').addEventListener('click', e => { const b = e.target.closest('button[data-id]'); if (b) select(b.dataset.id); });
+$('search').addEventListener('input', renderList);
+titleEl.addEventListener('input', touch);
+titleEl.addEventListener('keydown', e => { if (e.key === 'Enter' && !(e.metaKey || e.ctrlKey)) { e.preventDefault(); bodyEl.focus(); } });
+bodyEl.addEventListener('input', touch);
+$('newBtn').addEventListener('click', () => newScript());
+$('startBtn').addEventListener('click', openPrompter);
+$('copyBtn').addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText(bodyEl.value); toast('Script copied'); } catch (e) { bodyEl.select(); toast('Press Ctrl/⌘ + C to copy'); }
+});
+$('delBtn').addEventListener('click', () => ask(`Delete “${cur().title || 'Untitled script'}”?`, "This can't be undone.", () => {
+  scripts = scripts.filter(s => s.id !== curId);
+  if (!scripts.length) scripts.push({ id: uid(), title: 'Untitled script', body: '', updated: Date.now() });
+  curId = [...scripts].sort((a, b) => b.updated - a.updated)[0].id; saveScripts(); loadEditor(); toast('Script deleted');
+}));
+if (inFrame) $('exportBtn').hidden = true;
+$('exportBtn').addEventListener('click', () => {
+  const s = cur(); const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([s.body], { type: 'text/plain' }));
+  a.download = (s.title || 'script').replace(/[^\w\- ]+/g, '').trim() + '.txt'; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+});
+function importFile(f) {
+  if (!f) return;
+  if (!/^text\//.test(f.type) && !/\.(txt|md)$/i.test(f.name)) return toast('Only .txt or .md files can be imported');
+  const r = new FileReader();
+  r.onload = () => { newScript(f.name.replace(/\.[^.]+$/, ''), String(r.result)); toast('Imported ' + f.name); };
+  r.readAsText(f);
+}
+$('importFile').addEventListener('change', e => { importFile(e.target.files[0]); e.target.value = ''; });
+const ed = $('editor');
+ed.addEventListener('dragover', e => { if ([...e.dataTransfer.types].includes('Files')) { e.preventDefault(); ed.classList.add('drop'); } });
+ed.addEventListener('dragleave', e => { if (e.target === ed || !ed.contains(e.relatedTarget)) ed.classList.remove('drop'); });
+ed.addEventListener('drop', e => { ed.classList.remove('drop'); if (e.dataTransfer.files.length) { e.preventDefault(); importFile(e.dataTransfer.files[0]); } });
+
+/* ---------- window chrome ---------- */
+const mobile = () => matchMedia('(max-width:760px)').matches;
+function toggleSidebar() { if (mobile()) app.classList.toggle('sbopen'); else app.classList.toggle('nosb'); }
+$('sbBtn').addEventListener('click', toggleSidebar);
+document.addEventListener('click', e => {
+  if (mobile() && app.classList.contains('sbopen') && !e.target.closest('#sidebar,#sbBtn')) app.classList.remove('sbopen');
+});
+async function fullscreen(el) {
+  try {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else await (el || document.documentElement).requestFullscreen();
+  } catch (e) { toast('Full screen isn’t allowed here'); }
+}
+document.querySelectorAll('[data-light]').forEach(b => b.addEventListener('click', () => {
+  const k = b.dataset.light;
+  if (k === 'red') { if (open) closePrompter(); else toast('Nothing to close: the prompter isn’t open'); }
+  if (k === 'yellow') toggleSidebar();
+  if (k === 'green') fullscreen();
+}));
+
+/* ---------- toast & sheets ---------- */
+let toastT;
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 3200); }
+let sheetFn = null;
+function ask(title, msg, fn) { $('sheetT').textContent = title; $('sheetMsg').textContent = msg; sheetFn = fn; $('sheet').hidden = false; $('sheetOk').focus(); }
+$('sheetNo').addEventListener('click', () => { $('sheet').hidden = true; });
+$('sheetOk').addEventListener('click', () => { $('sheet').hidden = true; if (sheetFn) sheetFn(); sheetFn = null; });
+$('sheet').addEventListener('click', e => { if (e.target.id === 'sheet') $('sheet').hidden = true; });
+const showHelp = () => { $('help').hidden = false; $('helpOk').focus(); };
+$('helpOk').addEventListener('click', () => { $('help').hidden = true; });
+$('help').addEventListener('click', e => { if (e.target.id === 'help') $('help').hidden = true; });
+
+/* ---------- prompter ---------- */
+const P = $('prompter'), scroller = $('scroller'), textEl = $('text');
+let open = false, playing = false, pos = 0, lastSet = -1, target = null, lastT = 0, elapsed = 0, loopId = 0;
+let words = [], wordEls = [], vIdx = 0, saidUpTo = 0;
+let pipWin = null, cd = null;
+const W = () => pipWin || window;
+const norm = w => w.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^\p{L}\p{N}]/gu, '');
+
+function renderText() {
+  words = [];
+  const html = cur().body.split('\n').map(line => {
+    if (!line.trim()) return '<p class="gap"></p>';
+    return '<p>' + line.split(/(\[[^\]]*\])/).map(seg => {
+      if (/^\[[^\]]*\]$/.test(seg)) return `<span class="cue">${esc(seg.slice(1, -1))}</span>`;
+      return seg.split(/(\s+)/).map(tok => {
+        if (!tok) return '';
+        if (/^\s+$/.test(tok)) return ' ';
+        const n = norm(tok);
+        if (!n) return esc(tok);
+        const i = words.push(n) - 1;
+        return `<span class="w" data-i="${i}">${esc(tok)}</span>`;
+      }).join('');
+    }).join('') + '</p>';
+  }).join('');
+  textEl.innerHTML = html;
+  wordEls = [...textEl.querySelectorAll('.w')];
+  vIdx = clamp(vIdx, 0, words.length); saidUpTo = 0; markSaid(vIdx);
+}
+const lhPx = () => parseFloat(textEl.ownerDocument.defaultView.getComputedStyle(textEl).fontSize) * S.lineHeight;
+const guideY = () => scroller.clientHeight * S.guidePos / 100;
+const maxScroll = () => Math.max(0, scroller.scrollHeight - scroller.clientHeight);
+const pxPerSec = () => S.speed * 0.12 * lhPx();
+
+function layout() {
+  if (!open) return;
+  P.classList.toggle('compact', (S.notch && !pipWin) || P.clientWidth < 720 || P.clientHeight < 340);
+  const lh = lhPx(), H = scroller.clientHeight, gy = guideY();
+  textEl.style.paddingTop = Math.max(0, gy - lh / 2) + 'px';
+  textEl.style.paddingBottom = Math.max(0, H - gy - lh / 2) + 'px';
+  const vis = S.mirrorY ? H - gy : gy;
+  P.style.setProperty('--gy', vis + 'px');
+  P.style.setProperty('--lhpx', lh + 'px');
+}
+// word index sitting on the reading line
+function anchorWord() {
+  const y = pos + guideY();
+  let best = 0;
+  for (let i = 0; i < wordEls.length; i++) { const e = wordEls[i]; if (e.offsetTop + e.offsetHeight / 2 <= y + 2) best = i; else break; }
+  return best;
+}
+const wordTop = i => { const e = wordEls[clamp(i, 0, wordEls.length - 1)]; return e ? e.offsetTop + e.offsetHeight / 2 - guideY() : 0; };
+function keepAnchor(fn) {
+  if (!open || !wordEls.length) { fn(); layout(); return; }
+  const a = anchorWord(), off = (pos + guideY()) - (wordEls[a].offsetTop + wordEls[a].offsetHeight / 2);
+  fn(); layout();
+  if (wordEls.length) { pos = clamp(wordTop(a) + off, 0, maxScroll()); scroller.scrollTop = pos; lastSet = scroller.scrollTop; if (target != null) target = voiceOn ? wordTop(Math.max(0, vIdx - 1)) : null; }
+}
+
+function applyS(opts = {}) {
+  const run = () => {
+    P.style.setProperty('--fs', S.fontSize + 'px');
+    P.style.setProperty('--lh', S.lineHeight);
+    P.style.setProperty('--w', S.width + '%');
+    P.style.setProperty('--al', S.align);
+    P.style.setProperty('--nw', S.notchW + 'px');
+    P.style.setProperty('--nh', S.notchH + 'px');
+    ['dark', 'light', 'amber'].forEach(t => P.classList.toggle('t-' + t, S.theme === t));
+    ['sans', 'round', 'serif', 'mono'].forEach(f => P.classList.toggle('f-' + f, S.font === f));
+    P.classList.toggle('notch', S.notch && !pipWin);
+    P.classList.toggle('noguide', !S.guide);
+    P.classList.toggle('nofade', !S.fade);
+    P.classList.toggle('nosaid', !S.said);
+    scroller.style.transform = (S.mirrorX || S.mirrorY) ? `scale(${S.mirrorX ? -1 : 1},${S.mirrorY ? -1 : 1})` : '';
+    $('spd').textContent = S.speed.toFixed(S.speed % 1 && (S.speed * 4) % 2 ? 2 : 1);
+    $('mirBtn').classList.toggle('on', S.mirrorX || S.mirrorY);
+    $('notchBtn').classList.toggle('on', S.notch);
+    syncPanel();
+  };
+  if (opts.anchor === false) { run(); layout(); } else keepAnchor(run);
+  saveS();
+}
+
+function openPrompter() {
+  if (!cur().body.trim()) { toast('Write something first'); bodyEl.focus(); return; }
+  open = true; P.hidden = false; vIdx = 0; elapsed = 0; target = null; pos = 0;
+  renderText(); applyS({ anchor: false });
+  scroller.scrollTop = 0; lastSet = -1; $('hint').hidden = false;
+  updPlay(); updMeta(true); kick(); poke();
+  if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
+}
+function closePrompter() {
+  pause(); stopVoice(); $('panel').hidden = true; open = false;
+  if (pipWin) pipWin.close();
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  P.hidden = true; P.classList.remove('idle');
+}
+
+/* ---------- motion loop ---------- */
+function kick() {
+  const id = ++loopId, w = W(); lastT = performance.now();
+  const f = () => { if (id !== loopId || !open) return; step(); w.requestAnimationFrame(f); };
+  w.requestAnimationFrame(f);
+}
+function step() {
+  const now = performance.now(), dt = Math.min(0.1, (now - lastT) / 1000); lastT = now;
+  if (lastSet >= 0 && Math.abs(scroller.scrollTop - lastSet) > 2) { pos = scroller.scrollTop; target = null; }
+  const max = maxScroll();
+  if (target != null) {
+    pos += (target - pos) * Math.min(1, dt * (voiceOn ? 3.2 : 7));
+    if (Math.abs(target - pos) < .5) { pos = target; if (!voiceOn) target = null; }
+  } else if (playing) {
+    pos += pxPerSec() * dt;
+    if (pos >= max) { pos = max; pause(); }
+  }
+  pos = clamp(pos, 0, max);
+  if (Math.abs(scroller.scrollTop - pos) > .4) scroller.scrollTop = pos;
+  lastSet = scroller.scrollTop;
+  if (playing || (voiceOn && !voicePaused)) elapsed += dt;
+  $('prog').style.width = (max ? pos / max * 100 : 0) + '%';
+  updMeta();
+}
+let metaKey = '';
+function updMeta(force) {
+  const max = maxScroll();
+  const left = voiceOn ? (words.length - vIdx) / 150 * 60 : (max - pos) / Math.max(1, pxPerSec());
+  const k = Math.round(elapsed) + '|' + Math.round(left);
+  if (k === metaKey && !force) return; metaKey = k;
+  $('elapsed').textContent = fmt(elapsed);
+  $('remain').textContent = '−' + fmt(left) + ' left';
+}
+
+/* ---------- playback ---------- */
+function updPlay() {
+  const on = playing || !!cd || (voiceOn && !voicePaused);
+  const b = $('playBtn'); b.innerHTML = svg(on ? 'pause' : 'play'); b.setAttribute('aria-label', on ? 'Pause' : 'Play');
+  if (on) $('hint').hidden = true;
+  $('liveState').textContent = voicePaused ? 'Paused' : 'Listening';
+  $('live').classList.toggle('paused', voicePaused);
+}
+function play() {
+  if (voiceOn) { voicePaused = false; updPlay(); poke(); return; }
+  if (playing || cd) return;
+  target = null;
+  if (pos >= maxScroll() - 1) { pos = 0; scroller.scrollTop = 0; }
+  if (S.countdown > 0 && pos < 4) countdown(S.countdown);
+  else { playing = true; updPlay(); }
+  poke();
+}
+function countdown(n) {
+  const c = $('count'), w = W();
+  let k = n;
+  const tick = () => {
+    if (k === 0) { c.innerHTML = ''; cd = null; playing = true; updPlay(); poke(); return; }
+    c.innerHTML = `<span>${k}</span>`; k--;
+    cd = { w, t: w.setTimeout(tick, 1000) };
+  };
+  tick(); updPlay();
+}
+function pause() {
+  if (cd) { cd.w.clearTimeout(cd.t); cd = null; $('count').innerHTML = ''; }
+  if (voiceOn) voicePaused = true;
+  playing = false; updPlay(); P.classList.remove('idle');
+}
+function toggle() { (playing || cd || (voiceOn && !voicePaused)) ? pause() : play(); }
+function restart() {
+  pause(); target = null; pos = 0; scroller.scrollTop = 0; elapsed = 0; vIdx = 0; markSaid(0); updMeta(true); $('hint').hidden = false;
+}
+function nudge(dir) {
+  const base = target != null ? target : pos;
+  target = clamp(base + dir * lhPx() * 2, 0, maxScroll());
+  if (voiceOn) { const t = target; vIdx = clamp(wordIndexAt(t + guideY()), 0, words.length); markSaid(vIdx); target = t; }
+}
+function wordIndexAt(y) { let i = 0; while (i < wordEls.length && wordEls[i].offsetTop + wordEls[i].offsetHeight / 2 < y) i++; return i; }
+function setSpeed(v) { S.speed = clamp(Math.round(v * 4) / 4, 0.25, 10); applyS({ anchor: false }); }
+function setFont(v) { S.fontSize = clamp(v, 20, 140); applyS(); }
+
+/* ---------- voice follow ---------- */
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec = null, voiceOn = false, voicePaused = false;
+function markSaid(n) {
+  n = clamp(n, 0, wordEls.length);
+  const a = Math.min(saidUpTo, n), b = Math.max(saidUpTo, n);
+  for (let i = a; i < b; i++) wordEls[i].classList.toggle('said', i < n);
+  saidUpTo = n;
+}
+function onSpeech(text) {
+  if (voicePaused) return;
+  const sp = text.split(/\s+/).map(norm).filter(Boolean);
+  if (!sp.length) return;
+  $('heard').textContent = sp.slice(-5).join(' ');
+  const tail = sp.slice(-6);
+  const end = Math.min(words.length, vIdx + 45);
+  let best = -1;
+  for (let k = Math.min(3, tail.length); k >= 1 && best < 0; k--) {
+    const seq = tail.slice(-k);
+    if (k === 1 && seq[0].length < 4) break;
+    const lim = k === 1 ? Math.min(end, vIdx + 12) : end;
+    for (let i = Math.max(0, vIdx - 2); i <= lim - k; i++) {
+      if (i + k <= vIdx) continue;
+      let ok = true;
+      for (let j = 0; j < k; j++) if (words[i + j] !== seq[j]) { ok = false; break; }
+      if (ok) { best = i + k; break; }
+    }
+  }
+  if (best > vIdx) {
+    vIdx = best; markSaid(vIdx);
+    target = clamp(wordTop(vIdx - 1), 0, maxScroll());
+    if (vIdx >= words.length) { $('liveState').textContent = 'Done'; }
+  }
+}
+function startVoice() {
+  if (!SR) { toast('Voice follow needs Chrome, Edge or Safari'); return; }
+  try {
+    rec = new SR(); rec.continuous = true; rec.interimResults = true; rec.lang = S.lang;
+    rec.onresult = e => { for (let i = e.resultIndex; i < e.results.length; i++) onSpeech(e.results[i][0].transcript); };
+    rec.onerror = e => {
+      if (e.error === 'not-allowed' || e.error === 'service-not-allowed' || e.error === 'audio-capture') {
+        toast(inFrame ? 'Voice follow can’t use the mic in this preview. Open Prompter in its own tab.' : 'Microphone access was blocked. Allow it in your browser’s site settings.');
+        stopVoice();
+      }
+    };
+    rec.onend = () => { if (voiceOn) { try { rec.start(); } catch (e) {} } };
+    rec.start();
+  } catch (e) { toast('Couldn’t start the microphone'); rec = null; return; }
+  if (playing || cd) { if (cd) { cd.w.clearTimeout(cd.t); cd = null; $('count').innerHTML = ''; } playing = false; }
+  voiceOn = true; voicePaused = false;
+  vIdx = anchorWord(); if (pos < 4) vIdx = 0; markSaid(vIdx);
+  $('live').hidden = false; $('heard').textContent = 'start reading…';
+  $('voiceBtn').classList.add('on'); updPlay(); poke();
+}
+function stopVoice() {
+  if (!voiceOn && !rec) return;
+  voiceOn = false; voicePaused = false; target = null;
+  if (rec) { rec.onend = null; try { rec.abort(); } catch (e) {} rec = null; }
+  $('live').hidden = true; $('voiceBtn').classList.remove('on'); updPlay();
+}
+function toggleVoice() { voiceOn ? stopVoice() : startVoice(); }
+
+/* ---------- floating window (Document Picture-in-Picture) ---------- */
+async function toggleFloat() {
+  if (pipWin) { pipWin.close(); return; }
+  if (!('documentPictureInPicture' in window)) { toast('Floating needs Chrome or Edge on a computer. Notch mode works everywhere.'); return; }
+  if (inFrame) { toast('Open Prompter in its own tab to float it over other apps.'); return; }
+  let w;
+  try { w = await documentPictureInPicture.requestWindow({ width: S.notchW, height: Math.max(150, S.notchH) }); }
+  catch (e) { toast('Couldn’t open the floating window'); return; }
+  pipWin = w;
+  const d = w.document;
+  document.querySelectorAll('style').forEach(s => d.head.append(s.cloneNode(true)));
+  d.title = 'Prompter'; d.body.className = 'pip';
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  d.body.append(P); P.classList.add('in-pip');
+  d.addEventListener('keydown', onKey);
+  w.addEventListener('resize', () => keepAnchor(() => {}));
+  w.addEventListener('pagehide', () => {
+    document.body.append(P); P.classList.remove('in-pip'); pipWin = null;
+    $('floatNote').hidden = true; $('floatBtn').classList.remove('on');
+    if (open) { applyS(); kick(); }
+  }, { once: true });
+  $('floatNote').hidden = false; $('floatBtn').classList.add('on');
+  if (cd) { const n = parseInt($('count').textContent, 10) || 1; cd.w.clearTimeout(cd.t); cd = null; countdown(n); }
+  applyS(); kick(); poke();
+}
+$('bringBack').addEventListener('click', () => { if (pipWin) pipWin.close(); });
+
+/* ---------- HUD, idle, panel ---------- */
+let idleT;
+function poke() {
+  P.classList.remove('idle'); clearTimeout(idleT);
+  idleT = setTimeout(() => { if ((playing || (voiceOn && !voicePaused)) && $('panel').hidden) P.classList.add('idle'); }, 2600);
+}
+P.addEventListener('mousemove', poke);
+P.addEventListener('touchstart', poke, { passive: true });
+P.addEventListener('wheel', poke, { passive: true });
+scroller.addEventListener('click', () => {
+  const sel = textEl.ownerDocument.getSelection(); if (sel && String(sel)) return;
+  if (!$('panel').hidden) { $('panel').hidden = true; $('panelBtn').classList.remove('on'); return; }
+  toggle();
+});
+const ACTS = {
+  restart, toggle, back: () => nudge(-1), fwd: () => nudge(1),
+  slower: () => setSpeed(S.speed - .25), faster: () => setSpeed(S.speed + .25),
+  smaller: () => setFont(S.fontSize - 4), bigger: () => setFont(S.fontSize + 4),
+  mirror: () => { S.mirrorX = !S.mirrorX; applyS(); },
+  voice: toggleVoice,
+  notch: () => { if (pipWin) { toast('Bring the floating window back first'); return; } S.notch = !S.notch; if (S.notch && document.fullscreenElement) document.exitFullscreen().catch(() => {}); applyS(); },
+  float: toggleFloat,
+  panel: () => { const p = $('panel'); p.hidden = !p.hidden; $('panelBtn').classList.toggle('on', !p.hidden); poke(); },
+  close: closePrompter,
+  full: () => { if (pipWin) return; if (S.notch) { S.notch = false; applyS(); } fullscreen(P); }
+};
+$('hud').addEventListener('click', e => {
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  ACTS[b.dataset.act](); if (e.detail) b.blur(); poke();
+});
+$('pRed').addEventListener('click', closePrompter);
+$('pYellow').addEventListener('click', ACTS.notch);
+$('pGreen').addEventListener('click', ACTS.full);
+
+function syncPanel() {
+  const pn = $('panel');
+  pn.querySelectorAll('input[type=range]').forEach(i => { i.value = S[i.dataset.k]; });
+  pn.querySelectorAll('input.sw').forEach(i => { i.checked = !!S[i.dataset.k]; });
+  pn.querySelectorAll('.seg').forEach(g => g.querySelectorAll('button').forEach(b => b.classList.toggle('on', String(S[g.dataset.k]) === b.dataset.v)));
+  pn.querySelector('select').value = S.lang;
+  const out = { fontSize: S.fontSize + ' px', lineHeight: S.lineHeight.toFixed(2), width: S.width + '%', speed: S.speed.toFixed(2), guidePos: S.guidePos + '% from top', notchW: S.notchW + ' px', notchH: S.notchH + ' px' };
+  pn.querySelectorAll('[data-out]').forEach(o => { o.textContent = out[o.dataset.out]; });
+}
+const NUM = ['fontSize', 'lineHeight', 'width', 'speed', 'guidePos', 'notchW', 'notchH', 'countdown'];
+$('panel').addEventListener('input', e => {
+  const k = e.target.dataset.k; if (!k) return;
+  S[k] = e.target.type === 'checkbox' ? e.target.checked : NUM.includes(k) ? +e.target.value : e.target.value;
+  if (k === 'lang' && voiceOn) { stopVoice(); startVoice(); }
+  applyS({ anchor: k !== 'speed' });
+});
+$('panel').addEventListener('click', e => {
+  const b = e.target.closest('.seg button'); if (!b) return;
+  const k = b.parentElement.dataset.k; S[k] = NUM.includes(k) ? +b.dataset.v : b.dataset.v; applyS();
+});
+$('resetBtn').addEventListener('click', () => { const n = S.notch; Object.assign(S, DEF); S.notch = n; applyS(); toast('Settings reset'); });
+
+/* ---------- keyboard ---------- */
+function onKey(e) {
+  const t = e.target, tag = t && t.tagName, mod = e.metaKey || e.ctrlKey;
+  const typing = tag === 'TEXTAREA' || tag === 'SELECT' || (tag === 'INPUT' && !/range|checkbox/.test(t.type));
+  if (e.key === 'Escape' && !$('help').hidden) { $('help').hidden = true; return; }
+  if (e.key === 'Escape' && !$('sheet').hidden) { $('sheet').hidden = true; return; }
+  if (mod && e.key === 'Enter') { e.preventDefault(); open ? toggle() : openPrompter(); return; }
+  if (!open) { if (e.key === '?' && !typing) showHelp(); return; }
+  if (typing && e.key !== 'Escape') return;
+  if (mod || e.altKey) return;
+  if (tag === 'INPUT' && t.type === 'range' && /Arrow/.test(e.key)) return;
+  const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+  const map = {
+    ' ': toggle, ArrowUp: ACTS.faster, ArrowDown: ACTS.slower, ArrowLeft: ACTS.back, ArrowRight: ACTS.fwd,
+    Home: restart, r: restart, '=': ACTS.bigger, '+': ACTS.bigger, '-': ACTS.smaller, '_': ACTS.smaller,
+    m: ACTS.mirror, v: toggleVoice, n: ACTS.notch, p: toggleFloat, f: ACTS.full, s: ACTS.panel, '?': showHelp,
+    Escape: () => { if (!$('panel').hidden) ACTS.panel(); else if (!document.fullscreenElement) closePrompter(); }
+  };
+  const fn = map[k];
+  if (fn) { e.preventDefault(); fn(); poke(); }
+}
+document.addEventListener('keydown', onKey);
+let rT;
+window.addEventListener('resize', () => { clearTimeout(rT); rT = setTimeout(() => keepAnchor(() => {}), 60); });
+document.addEventListener('fullscreenchange', () => setTimeout(() => keepAnchor(() => {}), 60));
+
+/* ---------- boot ---------- */
+loadEditor(); syncPanel();
+if (!mobile() && store.get('prompter.nosb', false)) app.classList.add('nosb');
+new MutationObserver(() => store.set('prompter.nosb', app.classList.contains('nosb'))).observe(app, { attributes: true, attributeFilter: ['class'] });
+if (!inFrame && 'serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+})();
+</script>
+</body>
+</html>
