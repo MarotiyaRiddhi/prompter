@@ -730,7 +730,10 @@ function flowTop(f) { // scroll position for a fractional word index; moves stea
 }
 function glideTarget() {
   const since = performance.now() / 1000 - moves[moves.length - 1][0];
-  far = Math.max(far, Math.min(words.length - 1, vIdx - 1 + Math.min(MAX_LEAD, pace() * (since + DELAY))));
+  // Don't slide into the next paragraph while two or more words of this one are still unheard.
+  const here = wordEls[Math.min(vIdx + 1, words.length - 1)].parentElement.lastElementChild;
+  let end = here; while (end && !end.classList.contains('w')) end = end.previousElementSibling;
+  far = Math.max(far, Math.min(end ? +end.dataset.i + .99 : words.length - 1, vIdx - 1 + Math.min(MAX_LEAD, pace() * (since + DELAY))));
   return clamp(flowTop(far), 0, maxScroll());
 }
 function keepAnchor(fn) {
