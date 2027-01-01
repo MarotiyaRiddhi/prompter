@@ -1,7 +1,7 @@
 {
   "name": "Prompter",
   "short_name": "Prompter",
-  "description": "Paste your script, float it over your video call, and it follows your voice. English, Hindi and Hinglish. Free, no signup, no install.",
+  "description": "Paste your script, float it over your video call, and it follows your voice. Pause, go off script, repeat a line: it keeps your place. Free, no signup, no install.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

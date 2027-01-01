@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Prompter: a teleprompter that follows your voice</title>
-<meta name="description" content="Paste your script, float it over your video call, and it follows your voice. English, Hindi and Hinglish. Free, no signup, no install.">
+<meta name="description" content="Paste your script, float it over your video call, and it follows your voice. Pause, go off script, repeat a line: it keeps your place. Free, no signup, no install.">
 <link rel="canonical" href="https://marotiyariddhi.github.io/prompter/">
 <meta property="og:type" content="website"><meta property="og:url" content="https://marotiyariddhi.github.io/prompter/">
-<meta property="og:title" content="Prompter: a teleprompter that follows your voice"><meta property="og:description" content="Paste your script, float it over your video call, and it follows your voice. English, Hindi and Hinglish. Free, no signup, no install.">
+<meta property="og:title" content="Prompter: a teleprompter that follows your voice"><meta property="og:description" content="Paste your script, float it over your video call, and it follows your voice. Pause, go off script, repeat a line: it keeps your place. Free, no signup, no install.">
 <meta property="og:image" content="https://marotiyariddhi.github.io/prompter/og.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#1e1e20">
@@ -120,7 +120,7 @@ kbd{font:500 11px var(--sf);padding:1px 5px;border-radius:4px;background:var(--f
       <button class="btn primary" id="startBtn" title="Start prompting (Ctrl/⌘ + Enter)"><svg viewBox="0 0 24 24"><path d="M7 4.5v15l12.5-7.5z" fill="currentColor"/></svg>Start</button>
     </header>
     <section id="editor">
-      <div id="intro" hidden><div><b>Paste your script. It follows your voice.</b><p>English, Hindi and Hinglish. No signup, and your scripts are saved only in this browser.</p></div><button class="btn primary" id="introTry">Try it with your voice</button><button class="icon-btn" id="introX" aria-label="Dismiss" title="Dismiss"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button></div>
+      <div id="intro" hidden><div><b>Paste your script. It follows your voice.</b><p>Pause, go off script or repeat a line, and it keeps your place. No signup, and your scripts are saved only in this browser.</p></div><button class="btn primary" id="introTry">Try it with your voice</button><button class="icon-btn" id="introX" aria-label="Dismiss" title="Dismiss"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button></div>
       <textarea id="body" aria-label="Script" spellcheck="true" placeholder="Write or paste your script here…"></textarea>
       <footer class="status"><span id="stats"></span><span class="hide-s"><kbd>Ctrl/⌘</kbd> + <kbd>Enter</kbd> to start · <kbd>?</kbd> shortcuts</span></footer>
     </section>
@@ -291,7 +291,7 @@ kbd{font:500 11px var(--sf);padding:1px 5px;border-radius:4px;background:var(--f
     <div class="row"><span>Flip horizontally</span><input class="sw" type="checkbox" data-k="mirrorX"></div>
     <div class="row"><span>Flip vertically</span><input class="sw" type="checkbox" data-k="mirrorY"></div>
     <h4>Voice follow</h4>
-    <div class="row"><span>Language</span><select data-k="lang" aria-label="Voice language"><option value="en-US">English (US)</option><option value="en-IN">English (India)</option><option value="en-GB">English (UK)</option><option value="hi-IN">Hindi</option><option value="hinglish">Hinglish</option><option value="es-ES">Spanish</option><option value="fr-FR">French</option><option value="de-DE">German</option></select></div>
+    <div class="row"><span>Language</span><select data-k="lang" aria-label="Voice language"><option value="en-US">English (US)</option><option value="en-IN">English (India)</option><option value="en-GB">English (UK)</option><option value="es-ES">Spanish</option><option value="fr-FR">French</option><option value="de-DE">German</option><option value="hi-IN">Hindi (beta)</option><option value="hinglish">Hinglish (beta)</option></select></div>
     <div class="row"><span>Dim words already said</span><input class="sw" type="checkbox" data-k="said"></div>
     <p class="tip">Your browser turns speech into text, and may use its maker’s online service to do it. Prompter itself never receives your audio or scripts.</p>
     <h4>Notch &amp; floating window</h4>
@@ -448,6 +448,9 @@ const Voice = (() => {
   }
   const TAIL = 8, BACK = 40, AHEAD = 70;
   // Evidence needed to move d words: small steps are cheap, big jumps need a run of matches.
+  // One long word that appears only once nearby ("teleprompter") is enough to catch up a few words.
+  const landmark = (words, at, j, a, s) => s >= .95 && a.n.length >= 8 && j - at >= 3 && j - at <= 7
+    && words.slice(Math.max(0, at - 12), at + 25).filter(w => sim(a, w) >= .75).length === 1;
   const need = d => d < 0 ? 2.6 : d <= 2 ? .7 : d <= 6 ? 1.5 : d <= 15 ? 2.3 : 3.1;
   function locate(words, at, heard) {
     const t = heard.slice(-TAIL), n = t.length; if (!n) return at;
@@ -469,10 +472,12 @@ const Voice = (() => {
         hold = at > lo ? row[at - lo] : 0; // how well "stay here" explains what was heard
         for (let j = 1; j <= m; j++) {
           const d = lo + j - at;
-          if (!end[j] || d === 0 || row[j] < (at === 0 && d === 1 ? .4 : need(d))) continue;
-          if (d > 6 && hits[j] < 3 || d > 15 && hits[j] < 4) continue;
+          if (!end[j] || d === 0) continue;
+          const mark = landmark(words, at, lo + j, t[n - 1], sim(t[n - 1], words[lo + j - 1]));
+          if (!mark && row[j] < (at === 0 && d === 1 ? .4 : need(d))) continue;
+          if (!mark && d > 6 && hits[j] < 3 || d > 15 && hits[j] < 4) continue;
           if (d < 0 && (hits[j] < 4 || row[j] < hold + 1)) continue;
-          if (d > 2 && row[j] < hold + .3) continue;
+          if (!mark && d > 2 && row[j] < hold + .3) continue;
           const v = row[j] - Math.abs(d) * (d < 0 ? .04 : .02);
           if (v > bestV) { bestV = v; best = lo + j; }
         }
@@ -486,8 +491,11 @@ const Voice = (() => {
 /*ENGINE-END*/
 
 /* ---------- settings ---------- */
-const DEF = { fontSize: 56, lineHeight: 1.35, width: 78, wpm: 140, align: 'left', font: 'sans', theme: 'dark', mirrorX: false, mirrorY: false, countdown: 3, guide: true, guidePos: 33, fade: true, lang: 'en-US', said: true, notch: false, notchW: 620, notchH: 190 };
+const INDIA = /^Asia\/(Kolkata|Calcutta)$/.test(Intl.DateTimeFormat().resolvedOptions().timeZone || '');
+const HOME_LANG = INDIA || /-IN$/i.test(navigator.language) ? 'en-IN' : /^en-GB/i.test(navigator.language) ? 'en-GB' : 'en-US';
+const DEF = { fontSize: 56, lineHeight: 1.35, width: 78, wpm: 140, align: 'left', font: 'sans', theme: 'dark', mirrorX: false, mirrorY: false, countdown: 3, guide: true, guidePos: 33, fade: true, lang: HOME_LANG, said: true, notch: false, notchW: 620, notchH: 190 };
 const S = Object.assign({}, DEF, store.get('prompter.settings', {}));
+if (!store.get('prompter.lang2', 0)) { if (S.lang === 'en-US') S.lang = HOME_LANG; store.set('prompter.lang2', 1); } // once: the old default was always US English
 const saveS = () => store.set('prompter.settings', S);
 
 /* ---------- scripts ---------- */
@@ -496,8 +504,6 @@ const SAMPLE = `Hi, I'm reading this from a teleprompter, and it is listening to
 Press V, allow the microphone, and just start talking. The words dim as I say them, and the script moves at my pace.
 
 If I stop to think, it waits. If I add a few words of my own, it stays with me. [smile]
-
-Hinglish bhi chalta hai. Settings mein language Hinglish karo, aur apni script waise hi likho jaise aap bolte ho.
 
 Before a video call, press Float and drag the small window under your webcam. Anything in square brackets is a cue for me, not something to read out. [pause]
 

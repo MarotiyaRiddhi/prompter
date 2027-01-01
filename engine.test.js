@@ -21,6 +21,7 @@ r=run("Namaste doston, aaj main aapko ek naya product dikhane wala hoon jo busin
 r=run("Market mein data bahut hai lekin farmers ko price nahi pata","मार्केट में डेटा बहुत है लेकिन फार्मर्स को प्राइस नहीं पता");ok('mixed 2',r.at===r.n,r);
 r=run(s,"what should we have for dinner tonight I think the one with the cheese is of them all");ok('unrelated talk stays put',r.at<=2,r);
 r=run(s,"Our app helps farmer find the write price most of em lose money cause the date is late");ok('misheard words',r.at>=17&&r.at<=18,r);
+r=run("Maine iske liye ek teleprompter banaya hai. Aap apni script paste karo","many scalia teleprompter banaya hai app apni script");ok('one rare word catches up',r.log[2]===5&&r.at===10,r);
 // fuzz: drop/replace 15% words; final position should be near
 let miss=0,N=400;const long=(s+' '+"Every season they guess and every season they pay for it. With our tool they open one screen, check the market, and decide in a minute. That is why growers in three districts already use it every morning before they leave home.");
 const w=long.split(/\s+/);let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;

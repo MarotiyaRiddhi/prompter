@@ -1,6 +1,6 @@
 # Prompter
 
-A teleprompter that follows your voice, in English, Hindi and Hinglish. It runs in the browser, with no signup or install.
+A teleprompter that follows your voice. It runs in the browser, with no signup or install.
 
 **Try it:** https://marotiyariddhi.github.io/prompter/
 
@@ -9,7 +9,6 @@ A teleprompter that follows your voice, in English, Hindi and Hinglish. It runs 
 ## Features
 
 - **Voice follow:** the script moves as you speak. It tolerates misheard words and ad-libs, and lets you restart a sentence or skip ahead.
-- **Hinglish:** write in Roman letters ("aap kaise ho") and speak normally. Speech heard in Devanagari is matched to your Roman script by sound.
 - **Float:** a small window that stays on top of Zoom, Meet or OBS (Chrome/Edge on a computer).
 - **Finish in 2:00:** type a time and the pace is set for you. With voice follow on, it shows whether you're ahead or behind.
 - **Take report:** time, words per minute and extra filler words after each voice take, compared with your last one.
@@ -66,6 +65,7 @@ Open your GitHub Pages link in Chrome or Edge, then click the install icon in th
 
 - Voice follow and Float need the page to be opened directly, for example from your GitHub Pages link. They don't work inside embedded previews. Voice follow uses the browser's speech recognition (Chrome, Edge, Safari) and asks for microphone permission the first time.
 - Scripts are stored in your browser's local storage, so they stay on the computer and browser you use.
+- Hindi and Hinglish voice follow are in beta; pick them in Settings.
 - Prompter never receives your audio or scripts. Your browser does the speech recognition and may use its maker's online service, so voice follow can need internet.
 - If you share your whole screen, others may see the floating window. Share a single window or tab instead.
 
