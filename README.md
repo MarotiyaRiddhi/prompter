@@ -1,18 +1,20 @@
 # Prompter
 
-A macOS-style teleprompter that runs in your browser. It has a translucent sidebar for your scripts, a black prompting screen, voice-follow scrolling, and a floating notch window that stays on top of Zoom, Meet or OBS.
+A teleprompter that follows your voice, in English, Hindi and Hinglish. It runs in the browser, with no signup or install.
+
+**Try it:** https://marotiyariddhi.github.io/prompter/
+
+![Prompter](og.png)
 
 ## Features
 
-- **Script library:** create, search, import (.txt / .md, or drag and drop), export and copy scripts. Everything autosaves in your browser.
-- **Smooth auto-scroll:** you set the speed (0.25–10), and it shows elapsed and remaining time. A 3 or 5 second countdown is optional.
-- **Voice follow:** the text scrolls along as you speak and dims the words you've already said. Works in English (US/India/UK), Hindi, Spanish, French and German.
-- **Notch mode:** the prompter hangs from the top of the screen as a black notch, right under your webcam.
-- **Float:** pops the prompter into an always-on-top window over other apps (Chrome/Edge desktop).
-- **Mirror:** flip horizontally and/or vertically for teleprompter glass.
-- **Styling:** Sans, Rounded, Serif or Mono fonts; text size, line spacing, width and alignment; Dark, Light or Amber colors; a reading-line guide; and fade edges.
-- **Cues:** anything in `[square brackets]` shows small and orange, so you see it without reading it out.
-- **Installable:** you can install it as a desktop app (PWA), and it works offline.
+- **Voice follow:** the script moves as you speak. It tolerates misheard words and ad-libs, and lets you restart a sentence or skip ahead.
+- **Hinglish:** write in Roman letters ("aap kaise ho") and speak normally. Speech heard in Devanagari is matched to your Roman script by sound.
+- **Float:** a small window that stays on top of Zoom, Meet or OBS (Chrome/Edge on a computer).
+- **Finish in 2:00:** type a time and the pace is set for you. With voice follow on, it shows whether you're ahead or behind.
+- **Take report:** time, words per minute and extra filler words after each voice take, compared with your last one.
+- **Share by link:** the script is packed inside the link itself. Anyone with the link can read it.
+- **Also:** mirror for teleprompter glass, `[cues]`, themes and fonts, notch view, import/export, installable as an app.
 
 ## Keyboard shortcuts
 
@@ -26,7 +28,7 @@ A macOS-style teleprompter that runs in your browser. It has a translucent sideb
 | R | Back to start |
 | V | Voice follow |
 | M | Mirror |
-| N | Notch mode |
+| N | Notch view (inside the tab) |
 | P | Float on top |
 | F | Full screen |
 | S | Settings |
@@ -37,7 +39,7 @@ A macOS-style teleprompter that runs in your browser. It has a translucent sideb
 ### Option A: in the browser (no Git needed)
 
 1. Go to https://github.com/new, name the repo `prompter`, make it **Public**, and click **Create repository**.
-2. Click **uploading an existing file** and drag in every file from this folder (`index.html`, `sw.js`, `manifest.webmanifest`, `icon.svg`, `icon-192.png`, `icon-512.png`, `README.md`). Click **Commit changes**.
+2. Click **uploading an existing file** and drag in every file from this folder (`index.html`, `sw.js`, `manifest.webmanifest`, `icon.svg`, `icon-192.png`, `icon-512.png`, `og.png`, `README.md`). Click **Commit changes**.
 3. Open **Settings → Pages**. Under *Build and deployment*, set **Source** to *Deploy from a branch*, **Branch** to `main` and the folder to `/ (root)`, then click **Save**.
 4. Wait about a minute. Your app will be live at `https://<your-username>.github.io/prompter/`.
 
@@ -57,9 +59,15 @@ Then turn on Pages as in step 3 above.
 
 ## Install it as an app
 
-Open your GitHub Pages link in Chrome or Edge, then click the install icon in the address bar (or ⋮ → *Cast, save and share* → *Install page as app*). Prompter gets its own window, a dock/taskbar icon, and works offline.
+Open your GitHub Pages link in Chrome or Edge, then click the install icon in the address bar (or ⋮ → *Cast, save and share* → *Install page as app*). Prompter gets its own window, a dock/taskbar icon, and works offline (voice follow usually still needs internet).
 
 ## Notes
 
 - Voice follow and Float need the page to be opened directly, for example from your GitHub Pages link. They don't work inside embedded previews. Voice follow uses the browser's speech recognition (Chrome, Edge, Safari) and asks for microphone permission the first time.
 - Scripts are stored in your browser's local storage, so they stay on the computer and browser you use.
+- Prompter never receives your audio or scripts. Your browser does the speech recognition and may use its maker's online service, so voice follow can need internet.
+- If you share your whole screen, others may see the floating window. Share a single window or tab instead.
+
+## Tests
+
+`node engine.test.js index.html` checks the voice matching.

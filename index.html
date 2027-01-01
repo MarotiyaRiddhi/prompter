@@ -3,8 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Prompter</title>
-<meta name="claude:search" content="Prompter is a macOS-style teleprompter app. You write or paste scripts in a library with a translucent sidebar, then read them on a black prompting screen that auto-scrolls or follows your voice. It has a floating notch-style window, mirroring for teleprompter glass, speed and size controls, and keyboard shortcuts.">
+<title>Prompter: a teleprompter that follows your voice</title>
+<meta name="description" content="Paste your script, float it over your video call, and it follows your voice. English, Hindi and Hinglish. Free, no signup, no install.">
+<link rel="canonical" href="https://marotiyariddhi.github.io/prompter/">
+<meta property="og:type" content="website"><meta property="og:url" content="https://marotiyariddhi.github.io/prompter/">
+<meta property="og:title" content="Prompter: a teleprompter that follows your voice"><meta property="og:description" content="Paste your script, float it over your video call, and it follows your voice. English, Hindi and Hinglish. Free, no signup, no install.">
+<meta property="og:image" content="https://marotiyariddhi.github.io/prompter/og.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#1e1e20">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -68,6 +73,8 @@ button{cursor:pointer}
 #editor{flex:1;display:flex;flex-direction:column;min-height:0;position:relative}
 #body{flex:1;width:100%;max-width:780px;margin:0 auto;padding:36px 36px 60px;border:0;background:transparent;resize:none;outline:none;font:17px/1.75 var(--sf);letter-spacing:-.005em}
 #body::placeholder{color:var(--ink3)}
+#intro{flex:none;display:flex;align-items:center;gap:12px;margin:14px 16px 0;padding:14px 14px 14px 18px;border-radius:12px;background:var(--fill)}
+#intro div{flex:1}#intro b{display:block;font-size:16px;font-weight:650;letter-spacing:-.01em;text-wrap:balance}#intro p{margin:3px 0 0;color:var(--ink2)}
 #editor.drop::after{content:"Drop a .txt file to import it";position:absolute;inset:12px;border:2px dashed var(--accent);border-radius:14px;display:grid;place-items:center;font-size:15px;font-weight:600;color:var(--accent);background:color-mix(in srgb,var(--bg) 85%,transparent)}
 .status{height:30px;flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 16px;border-top:.5px solid var(--line);color:var(--ink2);font-size:12px;font-variant-numeric:tabular-nums}
 kbd{font:500 11px var(--sf);padding:1px 5px;border-radius:4px;background:var(--fill2)}
@@ -77,6 +84,7 @@ kbd{font:500 11px var(--sf);padding:1px 5px;border-radius:4px;background:var(--f
   #app.sbopen #sidebar{transform:none;box-shadow:0 0 60px rgba(0,0,0,.5)}
   .toolbar .hide-s,.status .hide-s{display:none}
   #body{padding:22px 18px 40px}
+  #intro{flex-wrap:wrap}#intro div{flex:1 0 100%}
 }
 </style>
 
@@ -105,11 +113,14 @@ kbd{font:500 11px var(--sf);padding:1px 5px;border-radius:4px;background:var(--f
       </div>
       <button class="icon-btn" id="sbBtn" title="Toggle sidebar" aria-label="Toggle sidebar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="15" rx="3"/><path d="M9.5 4.5v15"/></svg></button>
       <input id="title" aria-label="Script title" placeholder="Untitled script" autocomplete="off">
+      <button class="btn" id="shareBtn" title="Copy a link that opens this script on another device">Share</button>
       <button class="btn hide-s" id="copyBtn">Copy</button>
       <button class="btn hide-s" id="delBtn">Delete</button>
+      <button class="btn hide-s" id="floatStart" title="Open in a small window that stays on top of your call">Float over call</button>
       <button class="btn primary" id="startBtn" title="Start prompting (Ctrl/⌘ + Enter)"><svg viewBox="0 0 24 24"><path d="M7 4.5v15l12.5-7.5z" fill="currentColor"/></svg>Start</button>
     </header>
     <section id="editor">
+      <div id="intro" hidden><div><b>Paste your script. It follows your voice.</b><p>English, Hindi and Hinglish. No signup, and your scripts are saved only in this browser.</p></div><button class="btn primary" id="introTry">Try it with your voice</button><button class="icon-btn" id="introX" aria-label="Dismiss" title="Dismiss"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button></div>
       <textarea id="body" aria-label="Script" spellcheck="true" placeholder="Write or paste your script here…"></textarea>
       <footer class="status"><span id="stats"></span><span class="hide-s"><kbd>Ctrl/⌘</kbd> + <kbd>Enter</kbd> to start · <kbd>?</kbd> shortcuts</span></footer>
     </section>
@@ -153,7 +164,7 @@ kbd{font:500 11px var(--sf);padding:1px 5px;border-radius:4px;background:var(--f
 #count{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;font:700 min(34vh,200px)/1 var(--sf)}
 #count span{animation:pop 1s ease both;text-shadow:0 0 60px rgba(10,132,255,.5)}
 @keyframes pop{0%{transform:scale(.6);opacity:0}25%{transform:scale(1);opacity:1}85%{opacity:1}100%{transform:scale(1.15);opacity:0}}
-#hint{position:absolute;left:50%;top:calc(var(--gy) + var(--lhpx) * .5 + 18px);transform:translateX(-50%);font:500 13px var(--sf);color:var(--pdim);pointer-events:none;white-space:nowrap}
+#hint{position:absolute;left:50%;top:calc(var(--gy) - var(--lhpx) * .5 - 32px);transform:translateX(-50%);font:500 13px var(--sf);color:var(--pdim);pointer-events:none;white-space:nowrap}
 #hint kbd{background:color-mix(in srgb,var(--pink) 14%,transparent);color:var(--pink)}
 .plights{position:absolute;top:16px;left:18px;z-index:3;transition:opacity .3s;height:auto;padding:0}
 #live{position:absolute;top:14px;right:16px;z-index:3;display:flex;align-items:center;gap:8px;max-width:min(420px,70%);padding:6px 12px 6px 10px;border-radius:999px;background:rgba(30,30,32,.75);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);color:#f5f5f7;font:500 12px var(--sf);border:.5px solid rgba(255,255,255,.12)}
@@ -173,7 +184,7 @@ kbd{font:500 11px var(--sf);padding:1px 5px;border-radius:4px;background:var(--f
 .hb.play svg{width:22px;height:22px}
 .hb.txt{font-weight:600;width:32px}
 .sep{width:1px;height:22px;background:rgba(255,255,255,.14);margin:0 5px;flex:none}
-.spd{display:flex;flex-direction:column;align-items:center;min-width:44px;line-height:1.05}
+.spd{display:flex;flex-direction:column;align-items:center;min-width:56px;white-space:nowrap;line-height:1.05}
 .spd b{font-size:14px;font-weight:650;font-variant-numeric:tabular-nums}
 .spd small{font-size:10px;color:#98989f}
 .meta{display:flex;flex-direction:column;padding:0 8px;min-width:76px;font-variant-numeric:tabular-nums;line-height:1.15}
@@ -190,7 +201,8 @@ kbd{font:500 11px var(--sf);padding:1px 5px;border-radius:4px;background:var(--f
 #prompter.compact #count{font-size:min(60vh,110px)}
 #prompter.compact .tri{transform:scale(.7)}
 #prompter.compact #live{top:8px;right:8px}
-#prompter.compact #hint{font-size:12px}
+#prompter.compact #hint{font-size:12px;top:max(6px,calc(var(--gy) - var(--lhpx) * .5 - 28px))}
+@media (max-width:480px){#prompter.compact #hud{gap:0}#prompter.compact .hb{width:30px}#prompter #notchBtn{display:none}}
 
 #prompter.notch{inset:0 auto auto 50%;width:var(--nw);max-width:96vw;height:var(--nh);transform:translateX(-50%);border-radius:0 0 26px 26px;box-shadow:0 18px 50px rgba(0,0,0,.55)}
 #prompter.notch::before,#prompter.notch::after{content:"";position:absolute;top:0;width:18px;height:18px}
@@ -228,7 +240,7 @@ kbd{font:500 11px var(--sf);padding:1px 5px;border-radius:4px;background:var(--f
     <div class="guide"><span class="tri l"></span><span class="tri r"></span></div>
     <div class="fade top"></div><div class="fade bot"></div>
     <div class="progress"><i id="prog"></i></div>
-    <div id="hint">Press <kbd>Space</kbd> to start</div>
+    <div id="hint"><kbd>Space</kbd> to scroll · <kbd>V</kbd> to follow your voice</div>
     <div id="count"></div>
   </div>
   <div class="lights plights">
@@ -244,14 +256,14 @@ kbd{font:500 11px var(--sf);padding:1px 5px;border-radius:4px;background:var(--f
     <button class="hb" data-act="fwd" data-ic="fwd" title="Forward (→)" aria-label="Forward"></button>
     <span class="sep x"></span>
     <button class="hb" data-act="slower" data-ic="minus" title="Slower (↓)" aria-label="Slower"></button>
-    <div class="spd"><b id="spd">3.0</b><small>speed</small></div>
+    <div class="spd"><b id="spd">140</b><small>words/min</small></div>
     <button class="hb" data-act="faster" data-ic="plus" title="Faster (↑)" aria-label="Faster"></button>
     <span class="sep x"></span>
     <button class="hb txt x" data-act="smaller" title="Smaller text (−)" aria-label="Smaller text" style="font-size:12px">A</button>
     <button class="hb txt x" data-act="bigger" title="Bigger text (+)" aria-label="Bigger text" style="font-size:18px">A</button>
     <button class="hb x" data-act="mirror" id="mirBtn" data-ic="mirror" title="Mirror (M)" aria-label="Mirror"></button>
     <button class="hb" data-act="voice" id="voiceBtn" data-ic="mic" title="Voice follow (V)" aria-label="Voice follow"></button>
-    <button class="hb" data-act="notch" id="notchBtn" data-ic="notch" title="Notch mode (N)" aria-label="Notch mode"></button>
+    <button class="hb" data-act="notch" id="notchBtn" data-ic="notch" title="Notch, inside this tab (N)" aria-label="Notch mode"></button>
     <button class="hb" data-act="float" id="floatBtn" data-ic="pip" title="Float on top of other apps (P)" aria-label="Float window"></button>
     <button class="hb" data-act="panel" id="panelBtn" data-ic="sliders" title="Settings (S)" aria-label="Settings"></button>
     <span class="sep x"></span>
@@ -268,7 +280,8 @@ kbd{font:500 11px var(--sf);padding:1px 5px;border-radius:4px;background:var(--f
     <div class="row"><span>Align</span><div class="seg" data-k="align"><button data-v="left">Left</button><button data-v="center">Center</button></div></div>
     <div class="row"><span>Colors</span><div class="seg" data-k="theme"><button data-v="dark">Dark</button><button data-v="light">Light</button><button data-v="amber">Amber</button></div></div>
     <h4>Scrolling</h4>
-    <div class="row"><label>Speed<small data-out="speed"></small></label><input type="range" data-k="speed" min="0.25" max="10" step="0.25"></div>
+    <div class="row"><label>Pace<small data-out="wpm"></small></label><input type="range" data-k="wpm" min="40" max="260" step="5"></div>
+    <div class="row"><label for="goal">Finish in<small id="goalOut">sets the pace for you</small></label><input id="goal" type="text" placeholder="2:00" autocomplete="off"></div>
     <div class="row"><label>Reading line<small data-out="guidePos"></small></label><input type="range" data-k="guidePos" min="15" max="60" step="1"></div>
     <div class="row"><span>Countdown</span><div class="seg" data-k="countdown"><button data-v="0">Off</button><button data-v="3">3 s</button><button data-v="5">5 s</button></div></div>
     <div class="row"><span>Reading guide</span><input class="sw" type="checkbox" data-k="guide"></div>
@@ -277,9 +290,11 @@ kbd{font:500 11px var(--sf);padding:1px 5px;border-radius:4px;background:var(--f
     <div class="row"><span>Flip horizontally</span><input class="sw" type="checkbox" data-k="mirrorX"></div>
     <div class="row"><span>Flip vertically</span><input class="sw" type="checkbox" data-k="mirrorY"></div>
     <h4>Voice follow</h4>
-    <div class="row"><span>Language</span><select data-k="lang" aria-label="Voice language"><option value="en-US">English (US)</option><option value="en-IN">English (India)</option><option value="en-GB">English (UK)</option><option value="hi-IN">Hindi</option><option value="es-ES">Spanish</option><option value="fr-FR">French</option><option value="de-DE">German</option></select></div>
+    <div class="row"><span>Language</span><select data-k="lang" aria-label="Voice language"><option value="en-US">English (US)</option><option value="en-IN">English (India)</option><option value="en-GB">English (UK)</option><option value="hi-IN">Hindi</option><option value="hinglish">Hinglish</option><option value="es-ES">Spanish</option><option value="fr-FR">French</option><option value="de-DE">German</option></select></div>
     <div class="row"><span>Dim words already said</span><input class="sw" type="checkbox" data-k="said"></div>
+    <p class="tip">Your browser turns speech into text, and may use its maker’s online service to do it. Prompter itself never receives your audio or scripts.</p>
     <h4>Notch &amp; floating window</h4>
+    <p class="tip">Float stays on top of other apps; drag it under your webcam. Notch stays inside this tab. If you share your whole screen, others may see either one, so share a single window or tab.</p>
     <div class="row"><label>Notch width<small data-out="notchW"></small></label><input type="range" data-k="notchW" min="360" max="1000" step="10"></div>
     <div class="row"><label>Notch height<small data-out="notchH"></small></label><input type="range" data-k="notchH" min="110" max="420" step="10"></div>
     <button class="reset" id="resetBtn">Reset to defaults</button>
@@ -289,6 +304,8 @@ kbd{font:500 11px var(--sf);padding:1px 5px;border-radius:4px;background:var(--f
 <style>
 .glass{background:rgba(32,32,35,.86);-webkit-backdrop-filter:blur(30px) saturate(180%);backdrop-filter:blur(30px) saturate(180%);border:.5px solid rgba(255,255,255,.13);box-shadow:0 16px 50px rgba(0,0,0,.45);color:#f5f5f7}
 #toast{position:fixed;left:50%;bottom:28px;transform:translate(-50%,20px);z-index:200;padding:10px 16px;border-radius:12px;font-weight:500;max-width:min(520px,92vw);text-align:center;opacity:0;pointer-events:none;transition:opacity .25s,transform .25s}
+body:has(#prompter:not([hidden]):not(.notch)) #toast{bottom:104px}
+#panel{color-scheme:dark;scrollbar-width:thin}
 #toast.show{opacity:1;transform:translate(-50%,0)}
 #floatNote{position:fixed;right:18px;bottom:18px;z-index:40;display:flex;align-items:center;gap:12px;padding:10px 10px 10px 16px;border-radius:14px}
 #floatNote .btn{background:rgba(255,255,255,.14);color:#fff}
@@ -299,12 +316,21 @@ kbd{font:500 11px var(--sf);padding:1px 5px;border-radius:4px;background:var(--f
 .sheet p{margin:0 0 18px;color:var(--ink2)}
 .sheet .acts{display:flex;justify-content:flex-end;gap:8px}
 .btn.danger{background:#ff453a;color:#fff}
+.rep{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:14px 0}
+.rep div{background:var(--fill);border-radius:10px;padding:10px 12px}.rep b{display:block;font-size:22px;font-weight:650;font-variant-numeric:tabular-nums;letter-spacing:-.02em}.rep small{color:var(--ink2);font-size:12px}
+#repNotes{margin:0 0 18px;padding-left:18px;color:var(--ink2)}#repNotes li{margin:3px 0}
+#goal{width:84px;height:28px;border:0;border-radius:7px;background:rgba(255,255,255,.1);padding:0 8px;text-align:center}
+.tip{margin:2px 0 8px;font-size:11px;line-height:1.35;color:#98989f}
 .keys{display:grid;grid-template-columns:auto 1fr;gap:8px 16px;margin:12px 0 18px;align-items:center}
 .keys kbd{justify-self:start;font-size:12px;padding:2px 7px}
 </style>
 <div id="toast" class="glass" role="status" aria-live="polite"></div>
 <div id="floatNote" class="glass" hidden><span>Prompter is floating on top</span><button class="btn" id="bringBack">Bring back</button></div>
 <div class="scrim" id="sheet" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetT"><h3 id="sheetT">Delete this script?</h3><p id="sheetMsg">This can't be undone.</p><div class="acts"><button class="btn" id="sheetNo">Cancel</button><button class="btn danger" id="sheetOk">Delete</button></div></div></div>
+<div class="scrim" id="report" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="repT"><h3 id="repT">Your take</h3>
+  <div class="rep"><div><b id="repTime"></b><small>time</small></div><div><b id="repWpm"></b><small>words/min</small></div><div><b id="repFill"></b><small>extra fillers</small></div></div>
+  <ul id="repNotes"></ul>
+  <div class="acts"><button class="btn" id="repCopy">Copy result</button><button class="btn" id="repAgain">Go again</button><button class="btn primary" id="repOk">Done</button></div></div></div>
 <div class="scrim" id="help" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="helpT"><h3 id="helpT">Keyboard shortcuts</h3>
   <div class="keys">
     <kbd>Ctrl/⌘ + Enter</kbd><span>Start prompting</span>
@@ -315,7 +341,7 @@ kbd{font:500 11px var(--sf);padding:1px 5px;border-radius:4px;background:var(--f
     <kbd>R</kbd><span>Back to the start</span>
     <kbd>V</kbd><span>Voice follow on / off</span>
     <kbd>M</kbd><span>Mirror horizontally</span>
-    <kbd>N</kbd><span>Notch mode</span>
+    <kbd>N</kbd><span>Notch (inside this tab)</span>
     <kbd>P</kbd><span>Float on top of other apps</span>
     <kbd>F</kbd><span>Full screen</span>
     <kbd>S</kbd><span>Settings</span>
@@ -326,7 +352,9 @@ kbd{font:500 11px var(--sf);padding:1px 5px;border-radius:4px;background:var(--f
 <script>
 (() => {
 'use strict';
-const $ = id => document.getElementById(id);
+// Keep references: the prompter moves to another document when it floats, where getElementById can't see it.
+const els = {}; document.querySelectorAll('[id]').forEach(e => { els[e.id] = e; });
+const $ = id => els[id];
 const inFrame = (() => { try { return window.self !== window.top; } catch (e) { return true; } })();
 const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
@@ -355,25 +383,124 @@ const ICONS = {
 const svg = n => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICONS[n]}</svg>`;
 document.querySelectorAll('[data-ic]').forEach(b => b.innerHTML = svg(b.dataset.ic));
 
+/*ENGINE-START*/
+/* ---------- voice engine: lines up what was heard with the script ----------
+   Works across scripts, so Hindi speech (Devanagari) can follow a Hinglish script (Roman). */
+const Voice = (() => {
+  const norm = w => w.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f\u093c]/g, '').replace(/\u0901/g, '\u0902').replace(/[^\p{L}\p{N}\p{M}]/gu, '');
+  const DEV = /[\u0900-\u097f]/;
+  const CONS = { 'क':'k','ख':'k','ग':'g','घ':'g','ङ':'n','च':'c','छ':'c','ज':'j','झ':'j','ञ':'n','ट':'t','ठ':'t','ड':'d','ढ':'d','ण':'n','त':'t','थ':'t','द':'d','ध':'d','न':'n','प':'p','फ':'f','ब':'b','भ':'b','म':'m','य':'y','र':'r','ल':'l','व':'v','श':'s','ष':'s','स':'s','ह':'h','ळ':'l' };
+  const VOW = { 'अ':'a','आ':'a','इ':'i','ई':'i','उ':'u','ऊ':'u','ए':'e','ऐ':'e','ऑ':'o','ओ':'o','औ':'o','ऍ':'e','ऋ':'ri' };
+  const SIGN = { 'ा':'a','ि':'i','ी':'i','ु':'u','ू':'u','े':'e','ै':'e','ॉ':'o','ो':'o','ौ':'o','ॅ':'e','ृ':'ri' };
+  const SPECIAL = { 'यह':'ye','वह':'vo','ये':'ye','वो':'vo','yah':'ye','yeh':'ye','woh':'vo','wo':'vo','voh':'vo','vah':'vo' };
+  const tidy = k => k.replace(/([aeiou])n$/, '$1').replace(/([aeiou])h$/, '$1').replace(/(.)\1+/g, '$1');
+  function devKey(w) {
+    let out = ''; const c = [...w];
+    for (let i = 0; i < c.length; i++) {
+      const ch = c[i], nx = c[i + 1];
+      if (CONS[ch]) { out += CONS[ch]; if (nx && (CONS[nx] || nx === '\u0902' || VOW[nx])) out += 'a'; else if (!nx && c.length === 1) out += 'a'; }
+      else if (VOW[ch]) out += VOW[ch];
+      else if (SIGN[ch]) out += SIGN[ch];
+      else if (ch === '\u0902') out += 'n';
+    }
+    return tidy(out);
+  }
+  function romKey(w) {
+    return tidy(w.replace(/tion/g, 'san').replace(/ph/g, 'f').replace(/chh?|tch/g, 'C').replace(/sh/g, 's').replace(/ck/g, 'k').replace(/c(?=[eiy])/g, 's').replace(/[cq]/g, 'k').replace(/C/g, 'c')
+      .replace(/x/g, 'ks').replace(/([aeo])w(?![aeiou])/g, '$1').replace(/w/g, 'v').replace(/z/g, 'j').replace(/([bdgjkt])h/g, '$1')
+      .replace(/ee|ii/g, 'i').replace(/oo|uu/g, 'u').replace(/aa/g, 'a').replace(/ai|ay|ei|ey/g, 'e').replace(/au|ou/g, 'o').replace(/y(?![aeiou])/g, 'i'));
+  }
+  const skel = k => k.replace(/[aeiou]/g, '').replace(/n(?=[kgcjtdpbm])/g, '').replace(/m(?=[pb])/g, '').replace(/(.)\1+/g, '$1');
+  const STOP = new Set(('a an the and or but of to in on at by for from with as is are was were be been am it its this that these those i we you he she they me us him her them my our your his their so if not no do does did have has had will would can could one there what which who when how '
+    + 'ka ki ke ko se me mein main hai hain ho hu hoon tha the thi aur ya to toh bhi hi ne na par pe ye yeh vo wo woh ek jo kya '
+    + 'का की के को से में मैं है हैं हो हूं था थे थी और या तो भी ही ने ना पर पे यह ये वह वो एक जो क्या '
+    + 'el la los las de y en un una que es se no le les et un une du des est que der die das und ist ein eine zu den von').split(' '));
+  const NUMW = new Set(('zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty thirty forty fifty sixty seventy eighty ninety hundred thousand lakh lakhs crore crores million billion percent rupees rupee dollars dollar point '
+    + 'ek do teen char chaar paanch panch chhe saat aath nau das bees pachas sau hazaar hazar rupaye pratishat '
+    + 'एक दो तीन चार पांच छह सात आठ नौ दस बीस पचास सौ हजार लाख करोड़ रुपये प्रतिशत').split(' ').map(norm));
+  function token(raw) {
+    const n = norm(raw); if (!n) return null;
+    const dev = DEV.test(n), key = SPECIAL[n] || (dev ? devKey(n) : romKey(n));
+    return { n, dev, key, sk: skel(key), digit: /\p{N}/u.test(n), num: /\p{N}/u.test(n) || NUMW.has(n), w: STOP.has(n) ? .4 : n.length < 4 ? .8 : 1 };
+  }
+  function near(a, b, max) { // edit distance, capped
+    if (Math.abs(a.length - b.length) > max) return false;
+    let p = Array.from({ length: b.length + 1 }, (_, i) => i);
+    for (let i = 1; i <= a.length; i++) { const q = [i]; for (let j = 1; j <= b.length; j++) q[j] = Math.min(p[j] + 1, q[j - 1] + 1, p[j - 1] + (a[i - 1] !== b[j - 1])); p = q; }
+    return p[b.length] <= max;
+  }
+  function sim(a, b) {
+    if (a.n === b.n) return 1;
+    if (a.num && b.num && (a.digit || b.digit)) return a.digit && b.digit ? 0 : .6;
+    if (a.digit || b.digit) return 0;
+    const L = Math.min(a.n.length, b.n.length);
+    if (a.dev === b.dev) {
+      if (!a.dev && a.sk.length > 1 && a.key === b.key) return .85;
+      if (L >= 7 && near(a.n, b.n, 2)) return .75;
+      if (L >= 4 && a.n[0] === b.n[0] && near(a.n, b.n, 1)) return .75;
+      return 0;
+    }
+    if (a.key === b.key) return .95;
+    if (a.sk.length < 2 || b.sk.length < 2) return 0;
+    if (a.sk === b.sk) return a.sk.length > 2 || a.key[0] === b.key[0] ? .85 : .5;
+    return Math.min(a.sk.length, b.sk.length) >= 4 && near(a.sk, b.sk, 1) ? .65 : 0;
+  }
+  const TAIL = 8, BACK = 40, AHEAD = 70;
+  // Evidence needed to move d words: small steps are cheap, big jumps need a run of matches.
+  const need = d => d < 0 ? 2.6 : d <= 2 ? .7 : d <= 6 ? 1.5 : d <= 15 ? 2.3 : 3.1;
+  function locate(words, at, heard) {
+    const t = heard.slice(-TAIL), n = t.length; if (!n) return at;
+    const lo = Math.max(0, at - BACK), hi = Math.min(words.length, at + AHEAD), m = hi - lo;
+    let prev = new Float64Array(m + 1), best = at, bestV = -Infinity, hold = 0;
+    let pHits = new Int16Array(m + 1);
+    for (let i = 1; i <= n; i++) {
+      const row = new Float64Array(m + 1), hits = new Int16Array(m + 1), end = new Uint8Array(m + 1);
+      for (let j = 1; j <= m; j++) {
+        const a = t[i - 1], b = words[lo + j - 1], s = sim(a, b);
+        let v = 0, h = 0;
+        const up = prev[j] - (a.num ? .05 : .35), left = row[j - 1] - (b.num ? .05 : .35);
+        if (up > v) { v = up; h = pHits[j]; }
+        if (left > v) { v = left; h = hits[j - 1]; }
+        if (s > 0) { const d = prev[j - 1] + s * Math.min(a.w, b.w); if (d >= v) { v = d; h = pHits[j - 1] + 1; end[j] = 1; } }
+        row[j] = v; hits[j] = h;
+      }
+      if (i === n) {
+        hold = at > lo ? row[at - lo] : 0; // how well "stay here" explains what was heard
+        for (let j = 1; j <= m; j++) {
+          const d = lo + j - at;
+          if (!end[j] || d === 0 || row[j] < need(d)) continue;
+          if (d > 6 && hits[j] < 3 || d > 15 && hits[j] < 4) continue;
+          if (d < 0 && (hits[j] < 4 || row[j] < hold + 1)) continue;
+          if (d > 2 && row[j] < hold + .3) continue;
+          const v = row[j] - Math.abs(d) * (d < 0 ? .04 : .02);
+          if (v > bestV) { bestV = v; best = lo + j; }
+        }
+      }
+      prev = row; pHits = hits;
+    }
+    return best;
+  }
+  return { token, sim, locate, norm };
+})();
+/*ENGINE-END*/
+
 /* ---------- settings ---------- */
-const DEF = { fontSize: 56, lineHeight: 1.35, width: 78, speed: 3, align: 'left', font: 'sans', theme: 'dark', mirrorX: false, mirrorY: false, countdown: 3, guide: true, guidePos: 33, fade: true, lang: 'en-US', said: true, notch: false, notchW: 620, notchH: 190 };
+const DEF = { fontSize: 56, lineHeight: 1.35, width: 78, wpm: 140, align: 'left', font: 'sans', theme: 'dark', mirrorX: false, mirrorY: false, countdown: 3, guide: true, guidePos: 33, fade: true, lang: 'en-US', said: true, notch: false, notchW: 620, notchH: 190 };
 const S = Object.assign({}, DEF, store.get('prompter.settings', {}));
 const saveS = () => store.set('prompter.settings', S);
 
 /* ---------- scripts ---------- */
-const SAMPLE = `Welcome to Prompter.
+const SAMPLE = `Hi, I'm reading this from a teleprompter, and it is listening to me.
 
-Paste your script here, then press Start, or hit Ctrl + Enter (Command + Enter on a Mac).
+Press V, allow the microphone, and just start talking. The words dim as I say them, and the script moves at my pace.
 
-Press Space to play and pause. The up and down arrows change the speed, and plus and minus change the text size. [pause]
+If I stop to think, it waits. If I add a few words of my own, it stays with me. [smile]
 
-Turn on Voice and the text follows you as you speak, so you never have to touch the keyboard.
+Hinglish bhi chalta hai. Settings mein language Hinglish karo, aur apni script waise hi likho jaise aap bolte ho.
 
-Click Notch to tuck the prompter under the top of your screen, or Float to pop it into a small window that stays on top of your video call.
+Before a video call, press Float and drag the small window under your webcam. Anything in square brackets is a cue for me, not something to read out. [pause]
 
-Anything in square brackets is a cue. It shows up small and orange so you can see it without reading it out. [smile]
-
-That's it. Look into the camera, take a breath, and go.`;
+Now replace this with your own script. Look at the camera, take a breath, and go.`;
 
 let scripts = store.get('prompter.scripts', null);
 if (!Array.isArray(scripts) || !scripts.length) scripts = [{ id: uid(), title: 'Welcome to Prompter', body: SAMPLE, updated: Date.now() }];
@@ -403,11 +530,11 @@ function renderList() {
 function stats() {
   const b = bodyEl.value;
   const w = (b.replace(/\[[^\]]*\]/g, ' ').match(/\S+/g) || []).length;
-  const sec = w / 150 * 60;
-  $('stats').textContent = `${w.toLocaleString()} words · about ${sec < 60 ? Math.max(w ? 5 : 0, Math.round(sec / 5) * 5) + ' sec' : fmt(sec) + ' min'} at 150 wpm`;
+  const sec = w / S.wpm * 60;
+  $('stats').textContent = `${w.toLocaleString()} words · about ${sec < 60 ? Math.max(w ? 5 : 0, Math.round(sec / 5) * 5) + ' sec' : fmt(sec)} at ${S.wpm} words/min`;
 }
 function loadEditor() { const s = cur(); titleEl.value = s.title; bodyEl.value = s.body; stats(); renderList(); }
-function select(id) { curId = id; saveScripts(); loadEditor(); if (open) closePrompter(); app.classList.remove('sbopen'); }
+function select(id) { if (open) closePrompter(); curId = id; saveScripts(); loadEditor(); syncGoal(); app.classList.remove('sbopen'); }
 let saveT;
 function touch() {
   const s = cur(); s.title = titleEl.value; s.body = bodyEl.value; s.updated = Date.now();
@@ -427,6 +554,41 @@ titleEl.addEventListener('keydown', e => { if (e.key === 'Enter' && !(e.metaKey 
 bodyEl.addEventListener('input', touch);
 $('newBtn').addEventListener('click', () => newScript());
 $('startBtn').addEventListener('click', openPrompter);
+if (!('documentPictureInPicture' in window) || inFrame) { $('floatStart').hidden = true; $('floatBtn').hidden = true; }
+$('floatStart').addEventListener('click', () => { if (!open) openPrompter(); if (open && !pipWin) toggleFloat(); });
+const intro = on => { $('intro').hidden = !on; if (!on) store.set('prompter.intro', 1); };
+$('introX').addEventListener('click', () => intro(false));
+$('introTry').addEventListener('click', () => { intro(false); openPrompter(); if (open) startVoice(); });
+async function copy(text, msg) { try { await navigator.clipboard.writeText(text); toast(msg); return true; } catch (e) { toast('Your browser blocked copying'); return false; } }
+
+/* ---------- share by link: the script travels inside the link, after the #, which browsers don't send to the server ---------- */
+const b64 = { to: u => { let s = ''; u.forEach(x => { s += String.fromCharCode(x); }); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }, from: t => Uint8Array.from(atob(t.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)) };
+const LIMIT = 300000;
+async function squeeze(stream, max) {
+  const r = stream.getReader(), parts = []; let n = 0;
+  for (;;) { const { done, value } = await r.read(); if (done) break; n += value.length; if (n > max) { r.cancel(); throw new Error('too big'); } parts.push(value); }
+  const out = new Uint8Array(n); let o = 0; parts.forEach(p => { out.set(p, o); o += p.length; }); return out;
+}
+$('shareBtn').addEventListener('click', async () => {
+  const s = cur(); if (!s.body.trim()) { toast('Write something first'); return; }
+  if (!('CompressionStream' in window)) { toast('Update your browser to share by link'); return; }
+  const raw = new Blob([JSON.stringify({ t: s.title, b: s.body, g: s.goal || 0 })]);
+  const url = location.origin + location.pathname + '#s=' + b64.to(await squeeze(raw.stream().pipeThrough(new CompressionStream('deflate-raw')), LIMIT));
+  if (url.length > 16000) { toast('This script is too long for a link. Use Export instead.'); return; }
+  copy(url, 'Link copied. Anyone who has it can read this script.');
+});
+async function openShared() {
+  const m = location.hash.match(/^#s=([\w-]+)$/); if (!m) return;
+  history.replaceState(null, '', location.pathname + location.search);
+  try {
+    const d = JSON.parse(new TextDecoder().decode(await squeeze(new Blob([b64.from(m[1])]).stream().pipeThrough(new DecompressionStream('deflate-raw')), LIMIT)));
+    if (typeof d.b !== 'string' || !d.b.trim()) throw new Error('empty');
+    const t = String(d.t || 'Shared script').slice(0, 200), same = scripts.find(s => s.body === d.b && s.title === t);
+    if (same) select(same.id); else { newScript(t, d.b); if (d.g > 0) { cur().goal = Math.round(+d.g) || 0; saveScripts(); syncGoal(); } }
+    toast('Shared script added to your library');
+  } catch (e) { toast('That link is damaged or incomplete'); }
+}
+window.addEventListener('hashchange', openShared);
 $('copyBtn').addEventListener('click', async () => {
   try { await navigator.clipboard.writeText(bodyEl.value); toast('Script copied'); } catch (e) { bodyEl.select(); toast('Press Ctrl/⌘ + C to copy'); }
 });
@@ -493,7 +655,6 @@ let open = false, playing = false, pos = 0, lastSet = -1, target = null, lastT =
 let words = [], wordEls = [], vIdx = 0, saidUpTo = 0;
 let pipWin = null, cd = null;
 const W = () => pipWin || window;
-const norm = w => w.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^\p{L}\p{N}]/gu, '');
 
 function renderText() {
   words = [];
@@ -504,9 +665,9 @@ function renderText() {
       return seg.split(/(\s+)/).map(tok => {
         if (!tok) return '';
         if (/^\s+$/.test(tok)) return ' ';
-        const n = norm(tok);
+        const n = Voice.norm(tok);
         if (!n) return esc(tok);
-        const i = words.push(n) - 1;
+        const i = words.push(Voice.token(tok)) - 1;
         return `<span class="w" data-i="${i}">${esc(tok)}</span>`;
       }).join('');
     }).join('') + '</p>';
@@ -518,7 +679,8 @@ function renderText() {
 const lhPx = () => parseFloat(textEl.ownerDocument.defaultView.getComputedStyle(textEl).fontSize) * S.lineHeight;
 const guideY = () => scroller.clientHeight * S.guidePos / 100;
 const maxScroll = () => Math.max(0, scroller.scrollHeight - scroller.clientHeight);
-const pxPerSec = () => S.speed * 0.12 * lhPx();
+// The whole script takes words / wpm minutes, whatever the text size or width.
+const pxPerSec = () => maxScroll() / Math.max(1, words.length) * S.wpm / 60;
 
 function layout() {
   if (!open) return;
@@ -560,7 +722,7 @@ function applyS(opts = {}) {
     P.classList.toggle('nofade', !S.fade);
     P.classList.toggle('nosaid', !S.said);
     scroller.style.transform = (S.mirrorX || S.mirrorY) ? `scale(${S.mirrorX ? -1 : 1},${S.mirrorY ? -1 : 1})` : '';
-    $('spd').textContent = S.speed.toFixed(S.speed % 1 && (S.speed * 4) % 2 ? 2 : 1);
+    $('spd').textContent = S.wpm;
     $('mirBtn').classList.toggle('on', S.mirrorX || S.mirrorY);
     $('notchBtn').classList.toggle('on', S.notch);
     syncPanel();
@@ -572,17 +734,46 @@ function applyS(opts = {}) {
 function openPrompter() {
   if (!cur().body.trim()) { toast('Write something first'); bodyEl.focus(); return; }
   open = true; P.hidden = false; vIdx = 0; elapsed = 0; target = null; pos = 0;
-  renderText(); applyS({ anchor: false });
+  resetTake(); renderText(); applyS({ anchor: false }); useGoal();
   scroller.scrollTop = 0; lastSet = -1; $('hint').hidden = false;
   updPlay(); updMeta(true); kick(); poke();
   if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
 }
 function closePrompter() {
+  const rep = makeReport();
   pause(); stopVoice(); $('panel').hidden = true; open = false;
   if (pipWin) pipWin.close();
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
   P.hidden = true; P.classList.remove('idle');
+  if (rep) showReport(rep);
 }
+/* ---------- take report ---------- */
+const FILLERS = ['um', 'uh', 'umm', 'hmm', 'like', 'basically', 'actually', 'literally', 'you know', 'i mean', 'kind of', 'sort of', 'matlab', 'yaani', 'मतलब', 'यानी', 'बेसिकली', 'एक्चुअली'];
+function makeReport() {
+  if (!take || take.hits < 20 || take.end < 10) return null;
+  const count = (t, f) => t.split(' ' + f + ' ').length - 1;
+  const pad = a => ' ' + a.join('  ') + ' ', said = pad(take.said), script = pad(words.slice(0, take.hits).map(w => w.n));
+  const fills = FILLERS.map(f => { const k = Voice.norm(f.replace(/ /g, '')) && f.split(' ').map(Voice.norm).join('  '); return [f, count(said, k) - count(script, k)]; }).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1]);
+  return { time: Math.round(take.end), wpm: Math.round(take.hits / take.end * 60), fills, n: fills.reduce((a, x) => a + x[1], 0), done: take.hits / words.length, goal: cur().goal || 0 };
+}
+let lastRep = null;
+function showReport(r) {
+  const s = cur(), old = s.last; lastRep = r;
+  $('repTime').textContent = fmt(r.time); $('repWpm').textContent = r.wpm; $('repFill').textContent = r.n;
+  const notes = [];
+  if (r.done < .97) notes.push(`You read ${Math.round(r.done * 100)}% of the script.`);
+  if (r.goal && r.done >= .97) { const d = r.time - r.goal; notes.push(Math.abs(d) <= 3 ? `Right on your ${fmt(r.goal)} target.` : `${Math.abs(d)} seconds ${d > 0 ? 'over' : 'under'} your ${fmt(r.goal)} target.`); }
+  notes.push(r.wpm > 170 ? 'That’s quick. Most listeners find 130–160 easier to follow.' : r.wpm < 110 ? 'That’s slow and deliberate. 130–160 is a typical talking pace.' : 'That’s a comfortable talking pace.');
+  if (r.n) notes.push('Fillers heard: ' + r.fills.slice(0, 4).map(x => `“${x[0]}” ×${x[1]}`).join(', ') + '. Browsers often leave out “um” and “uh”, so the real number may be higher.');
+  if (old) notes.push(`Last time: ${fmt(old.time)} at ${old.wpm} words/min, ${old.n} filler${old.n === 1 ? '' : 's'}.`);
+  $('repNotes').innerHTML = notes.map(x => `<li>${esc(x)}</li>`).join('');
+  s.last = { time: r.time, wpm: r.wpm, n: r.n }; saveScripts();
+  $('report').hidden = false; $('repOk').focus();
+}
+$('repOk').addEventListener('click', () => { $('report').hidden = true; });
+$('report').addEventListener('click', e => { if (e.target.id === 'report') $('report').hidden = true; });
+$('repAgain').addEventListener('click', () => { $('report').hidden = true; openPrompter(); startVoice(); });
+$('repCopy').addEventListener('click', () => copy(`My take on Prompter: ${fmt(lastRep.time)}, ${lastRep.wpm} words/min, ${lastRep.n} extra filler${lastRep.n === 1 ? '' : 's'}. Try yours: https://marotiyariddhi.github.io/prompter/`, 'Result copied'));
 
 /* ---------- motion loop ---------- */
 function kick() {
@@ -604,18 +795,20 @@ function step() {
   pos = clamp(pos, 0, max);
   if (Math.abs(scroller.scrollTop - pos) > .4) scroller.scrollTop = pos;
   lastSet = scroller.scrollTop;
-  if (playing || (voiceOn && !voicePaused)) elapsed += dt;
+  if (playing || (voiceOn && !voicePaused && vIdx > 0 && vIdx < words.length)) elapsed += dt;
   $('prog').style.width = (max ? pos / max * 100 : 0) + '%';
   updMeta();
 }
 let metaKey = '';
 function updMeta(force) {
   const max = maxScroll();
-  const left = voiceOn ? (words.length - vIdx) / 150 * 60 : (max - pos) / Math.max(1, pxPerSec());
+  const left = voiceOn ? (words.length - vIdx) / S.wpm * 60 : (max - pos) / Math.max(1, pxPerSec());
   const k = Math.round(elapsed) + '|' + Math.round(left);
   if (k === metaKey && !force) return; metaKey = k;
   $('elapsed').textContent = fmt(elapsed);
-  $('remain').textContent = '−' + fmt(left) + ' left';
+  const g = cur().goal;
+  if (voiceOn && g && vIdx > 8) { const off = Math.round(elapsed - vIdx / words.length * g); $('remain').textContent = Math.abs(off) < 4 ? 'on time' : Math.abs(off) + 's ' + (off > 0 ? 'behind' : 'ahead'); }
+  else $('remain').textContent = '−' + fmt(left) + ' left';
 }
 
 /* ---------- playback ---------- */
@@ -627,7 +820,7 @@ function updPlay() {
   $('live').classList.toggle('paused', voicePaused);
 }
 function play() {
-  if (voiceOn) { voicePaused = false; updPlay(); poke(); return; }
+  if (voiceOn) { voicePaused = false; forgetHeard(); updPlay(); poke(); return; }
   if (playing || cd) return;
   target = null;
   if (pos >= maxScroll() - 1) { pos = 0; scroller.scrollTop = 0; }
@@ -652,15 +845,40 @@ function pause() {
 }
 function toggle() { (playing || cd || (voiceOn && !voicePaused)) ? pause() : play(); }
 function restart() {
-  pause(); target = null; pos = 0; scroller.scrollTop = 0; elapsed = 0; vIdx = 0; markSaid(0); updMeta(true); $('hint').hidden = false;
+  pause(); target = null; pos = 0; scroller.scrollTop = 0; elapsed = 0; vIdx = 0; forgetHeard(); resetTake(); markSaid(0); updMeta(true); $('hint').hidden = false;
 }
 function nudge(dir) {
   const base = target != null ? target : pos;
   target = clamp(base + dir * lhPx() * 2, 0, maxScroll());
-  if (voiceOn) { const t = target; vIdx = clamp(wordIndexAt(t + guideY()), 0, words.length); markSaid(vIdx); target = t; }
+  if (voiceOn) { forgetHeard(); const t = target; vIdx = clamp(wordIndexAt(t + guideY()), 0, words.length); markSaid(vIdx); target = t; }
 }
 function wordIndexAt(y) { let i = 0; while (i < wordEls.length && wordEls[i].offsetTop + wordEls[i].offsetHeight / 2 < y) i++; return i; }
-function setSpeed(v) { S.speed = clamp(Math.round(v * 4) / 4, 0.25, 10); applyS({ anchor: false }); }
+function setSpeed(v) { S.wpm = clamp(Math.round(v / 5) * 5, 40, 260); clearGoal(); applyS({ anchor: false }); updMeta(true); stats(); }
+/* ---------- finish on time ---------- */
+function parseTime(t) {
+  t = t.trim().toLowerCase(); let m;
+  if ((m = t.match(/^(\d+):(\d{1,2})$/))) return +m[1] * 60 + +m[2];
+  if ((m = t.match(/^(\d+)\s*s(ec)?$/))) return +m[1];
+  if ((m = t.match(/^(\d+(?:\.\d+)?)\s*(m|min)?$/))) return Math.round(m[1] * 60);
+  return 0;
+}
+function clearGoal() { if (!cur().goal || voiceOn) return; cur().goal = 0; saveScripts(); syncGoal(); }
+function syncGoal() { const g = cur().goal; $('goal').value = g ? fmt(g) : ''; $('goalOut').textContent = g ? 'pace set to ' + S.wpm : 'sets the pace for you'; }
+function useGoal(say) {
+  const g = cur().goal, n = words.length; if (!g || !n) { syncGoal(); return; }
+  const need = Math.round(n / g * 60); S.wpm = clamp(need, 40, 260);
+  applyS({ anchor: false }); syncGoal(); updMeta(true); stats();
+  if (!say) return;
+  if (need > 170) toast(`That needs ${need} words a minute, which is fast. Cut about ${n - Math.round(g / 60 * 150)} words to speak comfortably.`);
+  else if (need < 40) toast(`That’s more time than this script fills, even at 40 words a minute.`);
+  else toast(`Pace set to ${S.wpm} words a minute`);
+}
+$('goal').addEventListener('change', e => {
+  const v = e.target.value.trim(), g = v ? parseTime(v) : 0;
+  if (v && !g) { toast('Type a time like 2:00 or 90s'); syncGoal(); return; }
+  cur().goal = g; saveScripts(); useGoal(true);
+});
+$('goal').addEventListener('keydown', e => { if (e.key === 'Enter') e.target.blur(); });
 function setFont(v) { S.fontSize = clamp(v, 20, 140); applyS(); }
 
 /* ---------- voice follow ---------- */
@@ -672,48 +890,57 @@ function markSaid(n) {
   for (let i = a; i < b; i++) wordEls[i].classList.toggle('said', i < n);
   saidUpTo = n;
 }
-function onSpeech(text) {
+// Everything heard this session. `cut` marks where matching starts again after a manual jump or a pause.
+let finals = [], interim = [], cut = 0, netFails = 0;
+const heardLen = () => finals.length + interim.length;
+const forgetHeard = () => { cut = heardLen(); };
+let take = null;
+function resetTake() { take = { said: [], start: 0, end: 0, hits: 0 }; }
+function onSpeech() {
   if (voicePaused) return;
-  const sp = text.split(/\s+/).map(norm).filter(Boolean);
+  const all = finals.slice(-24).concat(interim), fresh = heardLen() - cut;
+  const sp = fresh > 0 ? all.slice(-Math.min(fresh, all.length)) : [];
   if (!sp.length) return;
-  $('heard').textContent = sp.slice(-5).join(' ');
-  const tail = sp.slice(-6);
-  const end = Math.min(words.length, vIdx + 45);
-  let best = -1;
-  for (let k = Math.min(3, tail.length); k >= 1 && best < 0; k--) {
-    const seq = tail.slice(-k);
-    if (k === 1 && seq[0].length < 4) break;
-    const lim = k === 1 ? Math.min(end, vIdx + 12) : end;
-    for (let i = Math.max(0, vIdx - 2); i <= lim - k; i++) {
-      if (i + k <= vIdx) continue;
-      let ok = true;
-      for (let j = 0; j < k; j++) if (words[i + j] !== seq[j]) { ok = false; break; }
-      if (ok) { best = i + k; break; }
-    }
-  }
-  if (best > vIdx) {
-    vIdx = best; markSaid(vIdx);
+  $('heard').textContent = sp.slice(-5).map(t => t.n).join(' ');
+  const at = Voice.locate(words, vIdx, sp);
+  if (at !== vIdx) {
+    vIdx = at; markSaid(vIdx); take.end = elapsed; take.hits = Math.max(take.hits, vIdx);
     target = clamp(wordTop(vIdx - 1), 0, maxScroll());
-    if (vIdx >= words.length) { $('liveState').textContent = 'Done'; }
+    $('liveState').textContent = vIdx >= words.length ? 'Done' : 'Listening';
   }
 }
+const VOICE_ERR = {
+  network: 'Voice follow can’t reach your browser’s speech service. Check your internet, or press Space to auto-scroll.',
+  'language-not-supported': 'This browser can’t listen in that language. Pick another one in Settings.',
+  'audio-capture': 'No microphone found. Plug one in, or press Space to auto-scroll.'
+};
 function startVoice() {
-  if (!SR) { toast('Voice follow needs Chrome, Edge or Safari'); return; }
+  if (!SR) { toast('Voice follow needs Chrome, Edge or Safari. Press Space to auto-scroll instead.'); return; }
+  if (!words.length) return;
   try {
-    rec = new SR(); rec.continuous = true; rec.interimResults = true; rec.lang = S.lang;
-    rec.onresult = e => { for (let i = e.resultIndex; i < e.results.length; i++) onSpeech(e.results[i][0].transcript); };
-    rec.onerror = e => {
-      if (e.error === 'not-allowed' || e.error === 'service-not-allowed' || e.error === 'audio-capture') {
-        toast(inFrame ? 'Voice follow can’t use the mic in this preview. Open Prompter in its own tab.' : 'Microphone access was blocked. Allow it in your browser’s site settings.');
-        stopVoice();
+    rec = new SR(); rec.continuous = true; rec.interimResults = true; rec.lang = S.lang === 'hinglish' ? 'hi-IN' : S.lang;
+    finals = []; interim = []; cut = 0; netFails = 0;
+    rec.onresult = e => {
+      netFails = 0; interim = [];
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        const t = e.results[i][0].transcript.split(/\s+/).map(Voice.token).filter(Boolean);
+        if (e.results[i].isFinal) { finals.push(...t); if (!voicePaused) take.said.push(...t.map(x => x.n)); } else interim.push(...t);
       }
+      onSpeech();
     };
-    rec.onend = () => { if (voiceOn) { try { rec.start(); } catch (e) {} } };
+    rec.onerror = e => {
+      if (e.error === 'no-speech' || e.error === 'aborted') return;
+      if (e.error === 'network' && navigator.onLine !== false && ++netFails < 3) return;
+      toast(VOICE_ERR[e.error] || (inFrame ? 'Voice follow can’t use the mic in this preview. Open Prompter in its own tab.' : 'Microphone access was blocked. Allow it in your browser’s site settings.'));
+      stopVoice();
+    };
+    const mine = rec;
+    rec.onend = () => { finals.push(...interim); interim = []; setTimeout(() => { if (voiceOn && rec === mine) { try { mine.start(); } catch (e) {} } }, netFails ? 600 : 50); };
     rec.start();
   } catch (e) { toast('Couldn’t start the microphone'); rec = null; return; }
   if (playing || cd) { if (cd) { cd.w.clearTimeout(cd.t); cd = null; $('count').innerHTML = ''; } playing = false; }
   voiceOn = true; voicePaused = false;
-  vIdx = anchorWord(); if (pos < 4) vIdx = 0; markSaid(vIdx);
+  vIdx = anchorWord(); if (pos < 4) { vIdx = 0; elapsed = 0; resetTake(); } markSaid(vIdx);
   $('live').hidden = false; $('heard').textContent = 'start reading…';
   $('voiceBtn').classList.add('on'); updPlay(); poke();
 }
@@ -728,7 +955,7 @@ function toggleVoice() { voiceOn ? stopVoice() : startVoice(); }
 /* ---------- floating window (Document Picture-in-Picture) ---------- */
 async function toggleFloat() {
   if (pipWin) { pipWin.close(); return; }
-  if (!('documentPictureInPicture' in window)) { toast('Floating needs Chrome or Edge on a computer. Notch mode works everywhere.'); return; }
+  if (!('documentPictureInPicture' in window)) { toast('Floating needs Chrome or Edge on a computer.'); return; }
   if (inFrame) { toast('Open Prompter in its own tab to float it over other apps.'); return; }
   let w;
   try { w = await documentPictureInPicture.requestWindow({ width: S.notchW, height: Math.max(150, S.notchH) }); }
@@ -746,6 +973,7 @@ async function toggleFloat() {
     $('floatNote').hidden = true; $('floatBtn').classList.remove('on');
     if (open) { applyS(); kick(); }
   }, { once: true });
+  toast('Drag the small window under your webcam');
   $('floatNote').hidden = false; $('floatBtn').classList.add('on');
   if (cd) { const n = parseInt($('count').textContent, 10) || 1; cd.w.clearTimeout(cd.t); cd = null; countdown(n); }
   applyS(); kick(); poke();
@@ -768,7 +996,7 @@ scroller.addEventListener('click', () => {
 });
 const ACTS = {
   restart, toggle, back: () => nudge(-1), fwd: () => nudge(1),
-  slower: () => setSpeed(S.speed - .25), faster: () => setSpeed(S.speed + .25),
+  slower: () => setSpeed(S.wpm - 5), faster: () => setSpeed(S.wpm + 5),
   smaller: () => setFont(S.fontSize - 4), bigger: () => setFont(S.fontSize + 4),
   mirror: () => { S.mirrorX = !S.mirrorX; applyS(); },
   voice: toggleVoice,
@@ -792,15 +1020,16 @@ function syncPanel() {
   pn.querySelectorAll('input.sw').forEach(i => { i.checked = !!S[i.dataset.k]; });
   pn.querySelectorAll('.seg').forEach(g => g.querySelectorAll('button').forEach(b => b.classList.toggle('on', String(S[g.dataset.k]) === b.dataset.v)));
   pn.querySelector('select').value = S.lang;
-  const out = { fontSize: S.fontSize + ' px', lineHeight: S.lineHeight.toFixed(2), width: S.width + '%', speed: S.speed.toFixed(2), guidePos: S.guidePos + '% from top', notchW: S.notchW + ' px', notchH: S.notchH + ' px' };
+  const out = { fontSize: S.fontSize + ' px', lineHeight: S.lineHeight.toFixed(2), width: S.width + '%', wpm: S.wpm + ' words/min', guidePos: S.guidePos + '% from top', notchW: S.notchW + ' px', notchH: S.notchH + ' px' };
   pn.querySelectorAll('[data-out]').forEach(o => { o.textContent = out[o.dataset.out]; });
 }
-const NUM = ['fontSize', 'lineHeight', 'width', 'speed', 'guidePos', 'notchW', 'notchH', 'countdown'];
+const NUM = ['fontSize', 'lineHeight', 'width', 'wpm', 'guidePos', 'notchW', 'notchH', 'countdown'];
 $('panel').addEventListener('input', e => {
   const k = e.target.dataset.k; if (!k) return;
   S[k] = e.target.type === 'checkbox' ? e.target.checked : NUM.includes(k) ? +e.target.value : e.target.value;
   if (k === 'lang' && voiceOn) { stopVoice(); startVoice(); }
-  applyS({ anchor: k !== 'speed' });
+  applyS({ anchor: k !== 'wpm' });
+  if (k === 'wpm') { clearGoal(); stats(); }
 });
 $('panel').addEventListener('click', e => {
   const b = e.target.closest('.seg button'); if (!b) return;
@@ -813,6 +1042,7 @@ function onKey(e) {
   const t = e.target, tag = t && t.tagName, mod = e.metaKey || e.ctrlKey;
   const typing = tag === 'TEXTAREA' || tag === 'SELECT' || (tag === 'INPUT' && !/range|checkbox/.test(t.type));
   if (e.key === 'Escape' && !$('help').hidden) { $('help').hidden = true; return; }
+  if (e.key === 'Escape' && !$('report').hidden) { $('report').hidden = true; return; }
   if (e.key === 'Escape' && !$('sheet').hidden) { $('sheet').hidden = true; return; }
   if (mod && e.key === 'Enter') { e.preventDefault(); open ? toggle() : openPrompter(); return; }
   if (!open) { if (e.key === '?' && !typing) showHelp(); return; }
@@ -835,7 +1065,9 @@ window.addEventListener('resize', () => { clearTimeout(rT); rT = setTimeout(() =
 document.addEventListener('fullscreenchange', () => setTimeout(() => keepAnchor(() => {}), 60));
 
 /* ---------- boot ---------- */
-loadEditor(); syncPanel();
+loadEditor(); syncPanel(); syncGoal();
+if (!store.get('prompter.intro', 0) && !location.hash.startsWith('#s=')) $('intro').hidden = false;
+openShared();
 if (!mobile() && store.get('prompter.nosb', false)) app.classList.add('nosb');
 new MutationObserver(() => store.set('prompter.nosb', app.classList.contains('nosb'))).observe(app, { attributes: true, attributeFilter: ['class'] });
 if (!inFrame && 'serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
