@@ -14,6 +14,7 @@ A teleprompter that follows your voice, in English, Hindi and Hinglish. It runs 
 - **Finish in 2:00:** type a time and the pace is set for you. With voice follow on, it shows whether you're ahead or behind.
 - **Take report:** time, words per minute and extra filler words after each voice take, compared with your last one.
 - **Share by link:** the script is packed inside the link itself. Anyone with the link can read it.
+- **Real pauses:** `[pause]` holds auto-scroll for 2 seconds, `[pause 5]` for 5.
 - **Also:** mirror for teleprompter glass, `[cues]`, themes and fonts, notch view, import/export, installable as an app.
 
 ## Keyboard shortcuts

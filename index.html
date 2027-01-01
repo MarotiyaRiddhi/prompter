@@ -149,6 +149,7 @@ kbd{font:500 11px var(--sf);padding:1px 5px;border-radius:4px;background:var(--f
 #text .w.said{color:var(--pdim)}
 #prompter.nosaid #text .w.said{color:inherit}
 #text .cue{display:inline-block;font-size:.5em;font-weight:600;font-style:italic;color:#ff9f0a;opacity:.85;vertical-align:middle;padding:0 .3em}
+#text .cue.now{background:#ff9f0a;color:#000;opacity:1;border-radius:.3em}
 .guide{position:absolute;left:0;right:0;top:var(--gy);height:0;pointer-events:none}
 .guide::before{content:"";position:absolute;left:0;right:0;top:calc(var(--lhpx) / -2);height:var(--lhpx);background:color-mix(in srgb,var(--pink) 5%,transparent)}
 .tri{position:absolute;top:-9px;border:9px solid transparent}
@@ -468,7 +469,7 @@ const Voice = (() => {
         hold = at > lo ? row[at - lo] : 0; // how well "stay here" explains what was heard
         for (let j = 1; j <= m; j++) {
           const d = lo + j - at;
-          if (!end[j] || d === 0 || row[j] < need(d)) continue;
+          if (!end[j] || d === 0 || row[j] < (at === 0 && d === 1 ? .4 : need(d))) continue;
           if (d > 6 && hits[j] < 3 || d > 15 && hits[j] < 4) continue;
           if (d < 0 && (hits[j] < 4 || row[j] < hold + 1)) continue;
           if (d > 2 && row[j] < hold + .3) continue;
@@ -530,7 +531,7 @@ function renderList() {
 function stats() {
   const b = bodyEl.value;
   const w = (b.replace(/\[[^\]]*\]/g, ' ').match(/\S+/g) || []).length;
-  const sec = w / S.wpm * 60;
+  const sec = w / S.wpm * 60 + pauseTotal(b);
   $('stats').textContent = `${w.toLocaleString()} words · about ${sec < 60 ? Math.max(w ? 5 : 0, Math.round(sec / 5) * 5) + ' sec' : fmt(sec)} at ${S.wpm} words/min`;
 }
 function loadEditor() { const s = cur(); titleEl.value = s.title; bodyEl.value = s.body; stats(); renderList(); }
@@ -656,12 +657,18 @@ let words = [], wordEls = [], vIdx = 0, saidUpTo = 0;
 let pipWin = null, cd = null;
 const W = () => pipWin || window;
 
+// [pause] holds auto-scroll for 2 seconds, [pause 5] for 5. Voice follow already waits by itself.
+const pauseSec = c => { const m = c.match(/^\[\s*pause(?:\s+(\d+(?:\.\d+)?)\s*(?:s|sec|seconds?)?)?\s*\]$/i); return m ? clamp(m[1] ? +m[1] : 2, .5, 60) : 0; };
+const pauseTotal = b => (b.match(/\[[^\]]*\]/g) || []).reduce((a, c) => a + pauseSec(c), 0);
+let pauseEls = [], hold = 0;
+const pauseAt = e => Math.min(maxScroll() - 1, e.offsetTop + e.offsetHeight / 2 - guideY() + lhPx() * .4);
+function endHold() { hold = 0; pauseEls.forEach(e => e.classList.remove('now')); }
 function renderText() {
   words = [];
   const html = cur().body.split('\n').map(line => {
     if (!line.trim()) return '<p class="gap"></p>';
     return '<p>' + line.split(/(\[[^\]]*\])/).map(seg => {
-      if (/^\[[^\]]*\]$/.test(seg)) return `<span class="cue">${esc(seg.slice(1, -1))}</span>`;
+      if (/^\[[^\]]*\]$/.test(seg)) { const s = pauseSec(seg); return `<span class="cue"${s ? ` data-s="${s}"` : ''}>${esc(seg.slice(1, -1))}</span>`; }
       return seg.split(/(\s+)/).map(tok => {
         if (!tok) return '';
         if (/^\s+$/.test(tok)) return ' ';
@@ -673,7 +680,7 @@ function renderText() {
     }).join('') + '</p>';
   }).join('');
   textEl.innerHTML = html;
-  wordEls = [...textEl.querySelectorAll('.w')];
+  wordEls = [...textEl.querySelectorAll('.w')]; pauseEls = [...textEl.querySelectorAll('.cue[data-s]')]; hold = 0;
   vIdx = clamp(vIdx, 0, words.length); saidUpTo = 0; markSaid(vIdx);
 }
 const lhPx = () => parseFloat(textEl.ownerDocument.defaultView.getComputedStyle(textEl).fontSize) * S.lineHeight;
@@ -700,6 +707,32 @@ function anchorWord() {
   return best;
 }
 const wordTop = i => { const e = wordEls[clamp(i, 0, wordEls.length - 1)]; return e ? e.offsetTop + e.offsetHeight / 2 - guideY() : 0; };
+/* ---------- voice glide ----------
+   Browsers report words a moment after they're spoken, so following the last word heard always trails.
+   Instead, keep moving at the reader's own pace between results, a few words past the last match at most. */
+const DELAY = .7, MAX_LEAD = 4;
+let glide = false, moves = [], far = 0;
+function stopGlide() { glide = false; moves = []; far = 0; }
+function noteMove(from, to) {
+  const t = performance.now() / 1000;
+  if (to < from || to - from > 8) { moves = []; far = 0; }
+  moves.push([t, to]); while (moves.length > 2 && t - moves[0][0] > 4) moves.shift();
+  glide = true;
+}
+function pace() { // words per second over the last few seconds
+  const a = moves[0], b = moves[moves.length - 1];
+  return a && b[0] - a[0] > 1 ? clamp((b[1] - a[1]) / (b[0] - a[0]), 1, 4.5) : S.wpm / 60;
+}
+function flowTop(f) { // scroll position for a fractional word index; moves steadily along the line, not line by line
+  const e = wordEls[clamp(Math.floor(f), 0, wordEls.length - 1)]; if (!e) return 0;
+  const along = clamp((e.offsetLeft - textEl.offsetLeft + e.offsetWidth * (f % 1)) / Math.max(1, textEl.clientWidth), 0, 1);
+  return e.offsetTop + e.offsetHeight / 2 - guideY() + (along - .35) * lhPx();
+}
+function glideTarget() {
+  const since = performance.now() / 1000 - moves[moves.length - 1][0];
+  far = Math.max(far, Math.min(words.length - 1, vIdx - 1 + Math.min(MAX_LEAD, pace() * (since + DELAY))));
+  return clamp(flowTop(far), 0, maxScroll());
+}
 function keepAnchor(fn) {
   if (!open || !wordEls.length) { fn(); layout(); return; }
   const a = anchorWord(), off = (pos + guideY()) - (wordEls[a].offsetTop + wordEls[a].offsetHeight / 2);
@@ -783,13 +816,19 @@ function kick() {
 }
 function step() {
   const now = performance.now(), dt = Math.min(0.1, (now - lastT) / 1000); lastT = now;
-  if (lastSet >= 0 && Math.abs(scroller.scrollTop - lastSet) > 2) { pos = scroller.scrollTop; target = null; }
+  if (lastSet >= 0 && Math.abs(scroller.scrollTop - lastSet) > 2) { pos = scroller.scrollTop; target = null; stopGlide(); }
   const max = maxScroll();
+  if (voiceOn && !voicePaused && glide) target = glideTarget();
   if (target != null) {
-    pos += (target - pos) * Math.min(1, dt * (voiceOn ? 3.2 : 7));
+    if (hold) endHold();
+    pos += (target - pos) * Math.min(1, dt * (voiceOn ? 6 : 7));
     if (Math.abs(target - pos) < .5) { pos = target; if (!voiceOn) target = null; }
+  } else if (playing && hold > 0) {
+    hold -= dt; if (hold <= 0) endHold();
   } else if (playing) {
-    pos += pxPerSec() * dt;
+    const from = pos; pos += pxPerSec() * dt;
+    const c = pauseEls.find(e => { const y = pauseAt(e); return from < y && y <= pos; });
+    if (c) { pos = pauseAt(c); hold = +c.dataset.s; c.classList.add('now'); }
     if (pos >= max) { pos = max; pause(); }
   }
   pos = clamp(pos, 0, max);
@@ -802,7 +841,7 @@ function step() {
 let metaKey = '';
 function updMeta(force) {
   const max = maxScroll();
-  const left = voiceOn ? (words.length - vIdx) / S.wpm * 60 : (max - pos) / Math.max(1, pxPerSec());
+  const left = voiceOn ? (words.length - vIdx) / S.wpm * 60 : (max - pos) / Math.max(1, pxPerSec()) + hold + pauseEls.reduce((a, e) => a + (pauseAt(e) > pos + .5 ? +e.dataset.s : 0), 0);
   const k = Math.round(elapsed) + '|' + Math.round(left);
   if (k === metaKey && !force) return; metaKey = k;
   $('elapsed').textContent = fmt(elapsed);
@@ -840,11 +879,12 @@ function countdown(n) {
 }
 function pause() {
   if (cd) { cd.w.clearTimeout(cd.t); cd = null; $('count').innerHTML = ''; }
-  if (voiceOn) voicePaused = true;
+  if (voiceOn) { voicePaused = true; target = null; stopGlide(); }
   playing = false; updPlay(); P.classList.remove('idle');
 }
 function toggle() { (playing || cd || (voiceOn && !voicePaused)) ? pause() : play(); }
 function restart() {
+  endHold();
   pause(); target = null; pos = 0; scroller.scrollTop = 0; elapsed = 0; vIdx = 0; forgetHeard(); resetTake(); markSaid(0); updMeta(true); $('hint').hidden = false;
 }
 function nudge(dir) {
@@ -866,7 +906,7 @@ function clearGoal() { if (!cur().goal || voiceOn) return; cur().goal = 0; saveS
 function syncGoal() { const g = cur().goal; $('goal').value = g ? fmt(g) : ''; $('goalOut').textContent = g ? 'pace set to ' + S.wpm : 'sets the pace for you'; }
 function useGoal(say) {
   const g = cur().goal, n = words.length; if (!g || !n) { syncGoal(); return; }
-  const need = Math.round(n / g * 60); S.wpm = clamp(need, 40, 260);
+  const need = Math.round(n / Math.max(1, g - pauseTotal(cur().body)) * 60); S.wpm = clamp(need, 40, 260);
   applyS({ anchor: false }); syncGoal(); updMeta(true); stats();
   if (!say) return;
   if (need > 170) toast(`That needs ${need} words a minute, which is fast. Cut about ${n - Math.round(g / 60 * 150)} words to speak comfortably.`);
@@ -893,7 +933,7 @@ function markSaid(n) {
 // Everything heard this session. `cut` marks where matching starts again after a manual jump or a pause.
 let finals = [], interim = [], cut = 0, netFails = 0;
 const heardLen = () => finals.length + interim.length;
-const forgetHeard = () => { cut = heardLen(); };
+const forgetHeard = () => { cut = heardLen(); stopGlide(); };
 let take = null;
 function resetTake() { take = { said: [], start: 0, end: 0, hits: 0 }; }
 function onSpeech() {
@@ -904,8 +944,7 @@ function onSpeech() {
   $('heard').textContent = sp.slice(-5).map(t => t.n).join(' ');
   const at = Voice.locate(words, vIdx, sp);
   if (at !== vIdx) {
-    vIdx = at; markSaid(vIdx); take.end = elapsed; take.hits = Math.max(take.hits, vIdx);
-    target = clamp(wordTop(vIdx - 1), 0, maxScroll());
+    noteMove(vIdx, at); vIdx = at; markSaid(vIdx); take.end = elapsed; take.hits = Math.max(take.hits, vIdx);
     $('liveState').textContent = vIdx >= words.length ? 'Done' : 'Listening';
   }
 }
@@ -919,7 +958,7 @@ function startVoice() {
   if (!words.length) return;
   try {
     rec = new SR(); rec.continuous = true; rec.interimResults = true; rec.lang = S.lang === 'hinglish' ? 'hi-IN' : S.lang;
-    finals = []; interim = []; cut = 0; netFails = 0;
+    finals = []; interim = []; cut = 0; netFails = 0; stopGlide();
     rec.onresult = e => {
       netFails = 0; interim = [];
       for (let i = e.resultIndex; i < e.results.length; i++) {
