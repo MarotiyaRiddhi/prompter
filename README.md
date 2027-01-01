@@ -14,6 +14,7 @@ A teleprompter that follows your voice. It runs in the browser, with no signup o
 - **Take report:** time, words per minute and extra filler words after each voice take, compared with your last one.
 - **Share by link:** the script is packed inside the link itself. Anyone with the link can read it.
 - **Real pauses:** `[pause]` holds auto-scroll for 2 seconds, `[pause 5]` for 5.
+- **Back up:** save every script to one file, and restore it on any computer with Import.
 - **Also:** mirror for teleprompter glass, `[cues]`, themes and fonts, notch view, import/export, installable as an app.
 
 ## Keyboard shortcuts
@@ -34,28 +35,15 @@ A teleprompter that follows your voice. It runs in the browser, with no signup o
 | S | Settings |
 | Esc | Close |
 
-## Deploy to GitHub Pages
+## Put it online
 
-### Option A: in the browser (no Git needed)
+Upload every file to a public GitHub repo, then open **Settings → Pages** and deploy from the `main` branch, `/ (root)` folder.
 
-1. Go to https://github.com/new, name the repo `prompter`, make it **Public**, and click **Create repository**.
-2. Click **uploading an existing file** and drag in every file from this folder (`index.html`, `sw.js`, `manifest.webmanifest`, `icon.svg`, `icon-192.png`, `icon-512.png`, `og.png`, `README.md`). Click **Commit changes**.
-3. Open **Settings → Pages**. Under *Build and deployment*, set **Source** to *Deploy from a branch*, **Branch** to `main` and the folder to `/ (root)`, then click **Save**.
-4. Wait about a minute. Your app will be live at `https://<your-username>.github.io/prompter/`.
+When you change `app.js`, raise the version number in three places so visitors get the new copy: `app.js?v=7` in `index.html`, and both `v7` and `?v=7` in `sw.js`.
 
-### Option B: from the terminal
+## Count visitors
 
-```bash
-cd prompter
-git init
-git add .
-git commit -m "Prompter: macOS-style teleprompter"
-git branch -M main
-git remote add origin https://github.com/<your-username>/prompter.git
-git push -u origin main
-```
-
-Then turn on Pages as in step 3 above.
+Make a free site at [goatcounter.com](https://www.goatcounter.com), then put its code in `index.html`: `<meta name="goatcounter" content="your-code">`. Counting stays off until you do. Add `?ref=linkedin` (or any word) to links you share to see where visitors come from. See [privacy.html](privacy.html) for what is counted.
 
 ## Install it as an app
 
@@ -71,4 +59,4 @@ Open your GitHub Pages link in Chrome or Edge, then click the install icon in th
 
 ## Tests
 
-`node engine.test.js index.html` checks the voice matching.
+`node engine.test.js app.js` checks the voice matching.

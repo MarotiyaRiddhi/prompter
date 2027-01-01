@@ -2,6 +2,10 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self' data: https://*.goatcounter.com; manifest-src 'self'; worker-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<!-- To count visitors: make a free site at goatcounter.com and put its code between the quotes, e.g. content="my-prompter" -->
+<meta name="goatcounter" content="">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Prompter: a teleprompter that follows your voice</title>
 <meta name="description" content="Paste your script, float it over your video call, and it follows your voice. Pause, go off script, repeat a line: it keeps your place. Free, no signup, no install.">
@@ -15,7 +19,7 @@
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-192.png">
 <style>
-:root{color-scheme:dark;--sf:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display","Inter","Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;--bg:#1e1e20;--sb:rgba(36,36,40,.6);--ink:#f5f5f7;--ink2:#98989f;--ink3:#636366;--line:rgba(255,255,255,.09);--fill:rgba(255,255,255,.08);--fill2:rgba(255,255,255,.14);--accent:#0a84ff;--sheet:#2a2a2d}
+:root{color-scheme:dark;--sf:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display","Inter","Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;--bg:#1e1e20;--sb:rgba(36,36,40,.6);--ink:#f5f5f7;--ink2:#98989f;--ink3:#636366;--line:rgba(255,255,255,.09);--fill:rgba(255,255,255,.08);--fill2:rgba(255,255,255,.14);--accent:#0a84ff;--solid:#0067d9;--sheet:#2a2a2d}
 @media (prefers-color-scheme:light){:root:not([data-theme=dark]){color-scheme:light;--bg:#fff;--sb:rgba(238,236,244,.66);--ink:#1d1d1f;--ink2:#6e6e73;--ink3:#aeaeb2;--line:rgba(0,0,0,.09);--fill:rgba(0,0,0,.05);--fill2:rgba(0,0,0,.09);--accent:#007aff;--sheet:#fff}}
 :root[data-theme=light]{color-scheme:light;--bg:#fff;--sb:rgba(238,236,244,.66);--ink:#1d1d1f;--ink2:#6e6e73;--ink3:#aeaeb2;--line:rgba(0,0,0,.09);--fill:rgba(0,0,0,.05);--fill2:rgba(0,0,0,.09);--accent:#007aff;--sheet:#fff}
 *{box-sizing:border-box;min-width:0}
@@ -34,6 +38,7 @@ button{cursor:pointer}
 <style>
 #app{display:grid;grid-template-columns:264px minmax(0,1fr);height:100dvh;transition:grid-template-columns .25s ease}
 #app.nosb{grid-template-columns:0 minmax(0,1fr)}
+#app:not(.ready){visibility:hidden;animation:appear 0s 4s forwards}@keyframes appear{to{visibility:visible}}
 #sidebar{display:flex;flex-direction:column;overflow:hidden;background:var(--sb);-webkit-backdrop-filter:blur(40px) saturate(180%);backdrop-filter:blur(40px) saturate(180%);border-right:.5px solid var(--line)}
 .lights{display:flex;gap:8px;align-items:center;height:52px;padding:0 18px;flex:none}
 .light{width:12px;height:12px;border-radius:50%;border:0;padding:0;display:grid;place-items:center;font:700 9px/1 var(--sf);color:transparent;box-shadow:inset 0 0 0 .5px rgba(0,0,0,.2)}
@@ -43,6 +48,8 @@ button{cursor:pointer}
 .icon-btn{width:30px;height:30px;border-radius:7px;border:0;background:transparent;display:grid;place-items:center;color:var(--ink2)}
 .icon-btn:hover{background:var(--fill);color:var(--ink)}
 .icon-btn svg{width:18px;height:18px}
+.links{display:flex;gap:14px;justify-content:center;margin:0;padding:0 12px 12px;font-size:12px}.links a{color:var(--ink2);padding:6px 4px}.links a:hover{color:var(--ink)}
+.vh{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}.ghost:focus-within{outline:2px solid var(--accent);outline-offset:2px}
 .search{padding:0 12px 10px}
 .search input{width:100%;height:30px;border-radius:8px;border:0;background:var(--fill);padding:0 10px 0 30px;font-size:13px;outline:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238e8e93' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='6.5'/%3E%3Cpath d='m20 20-4.2-4.2'/%3E%3C/svg%3E");background-repeat:no-repeat;background-size:14px;background-position:10px 50%}
 .search input:focus{box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 45%,transparent)}
@@ -52,8 +59,8 @@ button{cursor:pointer}
 #list b{display:block;font-weight:600;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #list small{display:block;color:var(--ink2);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
 #list small time{color:var(--ink);opacity:.75;margin-right:6px}
-#list .sel button{background:var(--accent);color:#fff}
-#list .sel small,#list .sel small time{color:rgba(255,255,255,.8);opacity:1}
+#list .sel button{background:var(--solid);color:#fff}
+#list .sel small,#list .sel small time{color:rgba(255,255,255,.94);opacity:1}
 #list .empty{color:var(--ink2);padding:12px 10px}
 .sb-foot{display:flex;gap:6px;padding:10px 12px 14px;border-top:.5px solid var(--line)}
 .ghost{flex:1;height:30px;border-radius:7px;border:0;background:var(--fill);display:flex;align-items:center;justify-content:center;gap:6px;font-size:12px;font-weight:500;cursor:pointer}
@@ -67,7 +74,7 @@ button{cursor:pointer}
 #title:focus{background:var(--fill)}
 .btn{height:30px;padding:0 12px;border-radius:7px;border:0;background:var(--fill);font-size:13px;font-weight:500;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
 .btn:hover{background:var(--fill2)}
-.btn.primary{background:var(--accent);color:#fff;padding:0 14px;box-shadow:0 1px 2px rgba(0,0,0,.25)}
+.btn.primary{background:var(--solid);color:#fff;padding:0 14px;box-shadow:0 1px 2px rgba(0,0,0,.25)}
 .btn.primary:hover{filter:brightness(1.08)}
 .btn svg{width:14px;height:14px}
 #editor{flex:1;display:flex;flex-direction:column;min-height:0;position:relative}
@@ -77,7 +84,7 @@ button{cursor:pointer}
 #intro div{flex:1}#intro b{display:block;font-size:16px;font-weight:650;letter-spacing:-.01em;text-wrap:balance}#intro p{margin:3px 0 0;color:var(--ink2)}
 #editor.drop::after{content:"Drop a .txt file to import it";position:absolute;inset:12px;border:2px dashed var(--accent);border-radius:14px;display:grid;place-items:center;font-size:15px;font-weight:600;color:var(--accent);background:color-mix(in srgb,var(--bg) 85%,transparent)}
 .status{height:30px;flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 16px;border-top:.5px solid var(--line);color:var(--ink2);font-size:12px;font-variant-numeric:tabular-nums}
-kbd{font:500 11px var(--sf);padding:1px 5px;border-radius:4px;background:var(--fill2)}
+kbd{color:var(--ink);font:500 11px var(--sf);padding:1px 5px;border-radius:4px;background:var(--fill2)}
 @media (max-width:760px){
   #app,#app.nosb{grid-template-columns:minmax(0,1fr)}
   #sidebar{position:fixed;inset:0 auto 0 0;width:min(300px,86vw);z-index:20;transform:translateX(-105%);transition:transform .25s ease;background:color-mix(in srgb,var(--bg) 70%,transparent)}
@@ -88,6 +95,7 @@ kbd{font:500 11px var(--sf);padding:1px 5px;border-radius:4px;background:var(--f
 }
 </style>
 
+<noscript><p style="padding:24px;background:#fff;color:#111">Prompter needs JavaScript. Turn it on for this site and reload.</p></noscript>
 <div id="app">
   <aside id="sidebar" aria-label="Scripts">
     <div class="lights">
@@ -99,12 +107,15 @@ kbd{font:500 11px var(--sf);padding:1px 5px;border-radius:4px;background:var(--f
     <div class="search"><input id="search" type="search" placeholder="Search" aria-label="Search scripts"></div>
     <ul id="list"></ul>
     <div class="sb-foot">
-      <label class="ghost" title="Import a .txt file">Import<input type="file" id="importFile" accept=".txt,.md,text/plain" hidden></label>
-      <button class="ghost" id="exportBtn" title="Download as .txt">Export</button>
+      <label class="ghost" title="Import a .txt file or a backup">Import<input type="file" id="importFile" class="vh" accept=".txt,.md,.json,text/plain" aria-label="Import a .txt file or a backup"></label>
+      <button class="ghost" id="exportBtn" title="Download this script as .txt">Export</button>
+      <button class="ghost" id="backupBtn" title="Download all your scripts in one file">Back up</button>
     </div>
+    <p class="links"><a href="privacy.html">Privacy</a><a href="https://github.com/MarotiyaRiddhi/prompter/issues/new" target="_blank" rel="noopener noreferrer">Report a problem</a></p>
   </aside>
 
   <main id="main">
+    <h1 class="vh">Prompter, a teleprompter that follows your voice</h1>
     <header class="toolbar">
       <div class="lights">
         <button class="light red" data-light="red" aria-label="Close prompter">×</button>
@@ -140,6 +151,7 @@ kbd{font:500 11px var(--sf);padding:1px 5px;border-radius:4px;background:var(--f
 .clip{position:absolute;inset:0;overflow:hidden;border-radius:inherit}
 #scroller{position:absolute;inset:0;overflow-y:auto;scrollbar-width:none;cursor:default}
 #scroller::-webkit-scrollbar{display:none}
+#scroller:focus{outline:none}#scroller:focus-visible{outline:2px solid var(--accent);outline-offset:-4px}
 #text{width:var(--w);margin:0 auto;font-size:calc(var(--fs) * var(--k));line-height:var(--lh);font-weight:650;letter-spacing:-.012em;text-align:var(--al);overflow-wrap:break-word}
 #prompter.f-serif #text{font-weight:500;letter-spacing:0}
 #prompter.f-mono #text{font-weight:500;letter-spacing:-.02em}
@@ -215,7 +227,7 @@ kbd{font:500 11px var(--sf);padding:1px 5px;border-radius:4px;background:var(--f
 #prompter.notch #live{top:auto;bottom:8px;right:50%;transform:translateX(50%);padding:3px 10px;font-size:11px}
 
 #panel{position:absolute;right:16px;bottom:86px;z-index:5;width:316px;max-height:calc(100% - 110px);overflow:auto;padding:6px 14px 12px;border-radius:14px;background:rgba(32,32,35,.86);-webkit-backdrop-filter:blur(30px) saturate(180%);backdrop-filter:blur(30px) saturate(180%);border:.5px solid rgba(255,255,255,.13);box-shadow:0 16px 50px rgba(0,0,0,.5);color:#f5f5f7;font:13px var(--sf);user-select:none}
-#panel h4{margin:12px 0 4px;font-size:11px;font-weight:600;color:#98989f}
+#panel h2{margin:12px 0 4px;font-size:11px;font-weight:600;color:#98989f}
 .row{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:36px;border-bottom:.5px solid rgba(255,255,255,.07)}
 .row:last-child{border:0}
 .row label{display:flex;flex-direction:column;line-height:1.2}
@@ -235,9 +247,9 @@ kbd{font:500 11px var(--sf);padding:1px 5px;border-radius:4px;background:var(--f
 #prompter.notch #panel{top:calc(100% + 72px);bottom:auto;right:50%;transform:translateX(50%);max-height:calc(100vh - var(--nh) - 90px)}
 </style>
 
-<div id="prompter" class="t-dark f-sans" hidden>
+<div id="prompter" role="region" aria-label="Prompter" class="t-dark f-sans" hidden>
   <div class="clip">
-    <div id="scroller"><div id="text"></div></div>
+    <div id="scroller" tabindex="0" role="group" aria-label="Script text"><div id="text"></div></div>
     <div class="guide"><span class="tri l"></span><span class="tri r"></span></div>
     <div class="fade top"></div><div class="fade bot"></div>
     <div class="progress"><i id="prog"></i></div>
@@ -273,31 +285,32 @@ kbd{font:500 11px var(--sf);padding:1px 5px;border-radius:4px;background:var(--f
   </div>
 
   <div id="panel" hidden>
-    <h4>Text</h4>
-    <div class="row"><label>Size<small data-out="fontSize"></small></label><input type="range" data-k="fontSize" min="20" max="140" step="2"></div>
-    <div class="row"><label>Line spacing<small data-out="lineHeight"></small></label><input type="range" data-k="lineHeight" min="1" max="2" step="0.05"></div>
-    <div class="row"><label>Width<small data-out="width"></small></label><input type="range" data-k="width" min="40" max="100" step="1"></div>
-    <div class="row"><span>Font</span><div class="seg" data-k="font"><button data-v="sans">Sans</button><button data-v="round">Round</button><button data-v="serif">Serif</button><button data-v="mono">Mono</button></div></div>
-    <div class="row"><span>Align</span><div class="seg" data-k="align"><button data-v="left">Left</button><button data-v="center">Center</button></div></div>
-    <div class="row"><span>Colors</span><div class="seg" data-k="theme"><button data-v="dark">Dark</button><button data-v="light">Light</button><button data-v="amber">Amber</button></div></div>
-    <h4>Scrolling</h4>
-    <div class="row"><label>Pace<small data-out="wpm"></small></label><input type="range" data-k="wpm" min="40" max="260" step="5"></div>
+    <h2>Text</h2>
+    <div class="row"><label>Size<small data-out="fontSize"></small></label><input type="range" data-k="fontSize" aria-label="Text size" min="20" max="140" step="2"></div>
+    <div class="row"><label>Line spacing<small data-out="lineHeight"></small></label><input type="range" data-k="lineHeight" aria-label="Line spacing" min="1" max="2" step="0.05"></div>
+    <div class="row"><label>Width<small data-out="width"></small></label><input type="range" data-k="width" aria-label="Text width" min="40" max="100" step="1"></div>
+    <div class="row"><span>Font</span><div class="seg" role="group" aria-label="Font" data-k="font"><button data-v="sans">Sans</button><button data-v="round">Round</button><button data-v="serif">Serif</button><button data-v="mono">Mono</button></div></div>
+    <div class="row"><span>Align</span><div class="seg" role="group" aria-label="Alignment" data-k="align"><button data-v="left">Left</button><button data-v="center">Center</button></div></div>
+    <div class="row"><span>Colors</span><div class="seg" role="group" aria-label="Colors" data-k="theme"><button data-v="dark">Dark</button><button data-v="light">Light</button><button data-v="amber">Amber</button></div></div>
+    <h2>Scrolling</h2>
+    <div class="row"><label>Pace<small data-out="wpm"></small></label><input type="range" data-k="wpm" aria-label="Pace in words per minute" min="40" max="260" step="5"></div>
     <div class="row"><label for="goal">Finish in<small id="goalOut">sets the pace for you</small></label><input id="goal" type="text" placeholder="2:00" autocomplete="off"></div>
-    <div class="row"><label>Reading line<small data-out="guidePos"></small></label><input type="range" data-k="guidePos" min="15" max="60" step="1"></div>
-    <div class="row"><span>Countdown</span><div class="seg" data-k="countdown"><button data-v="0">Off</button><button data-v="3">3 s</button><button data-v="5">5 s</button></div></div>
-    <div class="row"><span>Reading guide</span><input class="sw" type="checkbox" data-k="guide"></div>
-    <div class="row"><span>Fade edges</span><input class="sw" type="checkbox" data-k="fade"></div>
-    <h4>Mirror</h4>
-    <div class="row"><span>Flip horizontally</span><input class="sw" type="checkbox" data-k="mirrorX"></div>
-    <div class="row"><span>Flip vertically</span><input class="sw" type="checkbox" data-k="mirrorY"></div>
-    <h4>Voice follow</h4>
+    <div class="row"><label>Reading line<small data-out="guidePos"></small></label><input type="range" data-k="guidePos" aria-label="Reading line position" min="15" max="60" step="1"></div>
+    <div class="row"><span>Countdown</span><div class="seg" role="group" aria-label="Countdown" data-k="countdown"><button data-v="0">Off</button><button data-v="3">3 s</button><button data-v="5">5 s</button></div></div>
+    <div class="row"><span>Reading guide</span><input class="sw" type="checkbox" data-k="guide" aria-label="Reading guide"></div>
+    <div class="row"><span>Fade edges</span><input class="sw" type="checkbox" data-k="fade" aria-label="Fade edges"></div>
+    <h2>Mirror</h2>
+    <div class="row"><span>Flip horizontally</span><input class="sw" type="checkbox" data-k="mirrorX" aria-label="Flip horizontally"></div>
+    <div class="row"><span>Flip vertically</span><input class="sw" type="checkbox" data-k="mirrorY" aria-label="Flip vertically"></div>
+    <h2>Voice follow</h2>
     <div class="row"><span>Language</span><select data-k="lang" aria-label="Voice language"><option value="en-US">English (US)</option><option value="en-IN">English (India)</option><option value="en-GB">English (UK)</option><option value="es-ES">Spanish</option><option value="fr-FR">French</option><option value="de-DE">German</option><option value="hi-IN">Hindi (beta)</option><option value="hinglish">Hinglish (beta)</option></select></div>
-    <div class="row"><span>Dim words already said</span><input class="sw" type="checkbox" data-k="said"></div>
+    <div class="row"><span>Dim words already said</span><input class="sw" type="checkbox" data-k="said" aria-label="Dim words already said"></div>
     <p class="tip">Your browser turns speech into text, and may use its maker’s online service to do it. Prompter itself never receives your audio or scripts.</p>
-    <h4>Notch &amp; floating window</h4>
+    <h2>Notch &amp; floating window</h2>
     <p class="tip">Float stays on top of other apps; drag it under your webcam. Notch stays inside this tab. If you share your whole screen, others may see either one, so share a single window or tab.</p>
-    <div class="row"><label>Notch width<small data-out="notchW"></small></label><input type="range" data-k="notchW" min="360" max="1000" step="10"></div>
-    <div class="row"><label>Notch height<small data-out="notchH"></small></label><input type="range" data-k="notchH" min="110" max="420" step="10"></div>
+    <div class="row"><label>Notch width<small data-out="notchW"></small></label><input type="range" data-k="notchW" aria-label="Notch width" min="360" max="1000" step="10"></div>
+    <div class="row"><label>Notch height<small data-out="notchH"></small></label><input type="range" data-k="notchH" aria-label="Notch height" min="110" max="420" step="10"></div>
+    <div class="row" id="countRow" hidden><span>Send anonymous usage counts</span><input class="sw" type="checkbox" id="countSw" aria-label="Send anonymous usage counts"></div>
     <button class="reset" id="resetBtn">Reset to defaults</button>
   </div>
 </div>
@@ -307,16 +320,17 @@ kbd{font:500 11px var(--sf);padding:1px 5px;border-radius:4px;background:var(--f
 #toast{position:fixed;left:50%;bottom:28px;transform:translate(-50%,20px);z-index:200;padding:10px 16px;border-radius:12px;font-weight:500;max-width:min(520px,92vw);text-align:center;opacity:0;pointer-events:none;transition:opacity .25s,transform .25s}
 body:has(#prompter:not([hidden]):not(.notch)) #toast{bottom:104px}
 #panel{color-scheme:dark;scrollbar-width:thin}
+#toast.act{pointer-events:auto}.tact{margin-left:12px;border:0;border-radius:7px;padding:4px 10px;background:rgba(255,255,255,.18);font-weight:600}
 #toast.show{opacity:1;transform:translate(-50%,0)}
 #floatNote{position:fixed;right:18px;bottom:18px;z-index:40;display:flex;align-items:center;gap:12px;padding:10px 10px 10px 16px;border-radius:14px}
 #floatNote .btn{background:rgba(255,255,255,.14);color:#fff}
 .scrim{position:fixed;inset:0;z-index:300;background:rgba(0,0,0,.35);display:flex;justify-content:center;align-items:flex-start}
 .sheet{margin-top:10vh;width:min(420px,92vw);border-radius:14px;padding:20px;background:var(--sheet);color:var(--ink);box-shadow:0 30px 80px rgba(0,0,0,.45);border:.5px solid var(--line);animation:drop .2s ease}
 @keyframes drop{from{transform:translateY(-14px);opacity:0}}
-.sheet h3{margin:0 0 6px;font-size:15px}
+.sheet h2{margin:0 0 6px;font-size:15px}
 .sheet p{margin:0 0 18px;color:var(--ink2)}
 .sheet .acts{display:flex;justify-content:flex-end;gap:8px}
-.btn.danger{background:#ff453a;color:#fff}
+.btn.danger{background:#d32318;color:#fff}
 .rep{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:14px 0}
 .rep div{background:var(--fill);border-radius:10px;padding:10px 12px}.rep b{display:block;font-size:22px;font-weight:650;font-variant-numeric:tabular-nums;letter-spacing:-.02em}.rep small{color:var(--ink2);font-size:12px}
 #repNotes{margin:0 0 18px;padding-left:18px;color:var(--ink2)}#repNotes li{margin:3px 0}
@@ -327,17 +341,17 @@ body:has(#prompter:not([hidden]):not(.notch)) #toast{bottom:104px}
 </style>
 <div id="toast" class="glass" role="status" aria-live="polite"></div>
 <div id="floatNote" class="glass" hidden><span>Prompter is floating on top</span><button class="btn" id="bringBack">Bring back</button></div>
-<div class="scrim" id="sheet" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetT"><h3 id="sheetT">Delete this script?</h3><p id="sheetMsg">This can't be undone.</p><div class="acts"><button class="btn" id="sheetNo">Cancel</button><button class="btn danger" id="sheetOk">Delete</button></div></div></div>
-<div class="scrim" id="report" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="repT"><h3 id="repT">Your take</h3>
+<div class="scrim" id="sheet" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetT"><h2 id="sheetT">Delete this script?</h2><p id="sheetMsg">This can't be undone.</p><div class="acts"><button class="btn" id="sheetNo">Cancel</button><button class="btn danger" id="sheetOk">Delete</button></div></div></div>
+<div class="scrim" id="report" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="repT"><h2 id="repT">Your take</h2>
   <div class="rep"><div><b id="repTime"></b><small>time</small></div><div><b id="repWpm"></b><small>words/min</small></div><div><b id="repFill"></b><small>extra fillers</small></div></div>
   <ul id="repNotes"></ul>
   <div class="acts"><button class="btn" id="repCopy">Copy result</button><button class="btn" id="repAgain">Go again</button><button class="btn primary" id="repOk">Done</button></div></div></div>
-<div class="scrim" id="help" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="helpT"><h3 id="helpT">Keyboard shortcuts</h3>
+<div class="scrim" id="help" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="helpT"><h2 id="helpT">Keyboard shortcuts</h2>
   <div class="keys">
     <kbd>Ctrl/⌘ + Enter</kbd><span>Start prompting</span>
     <kbd>Space</kbd><span>Play / pause (click the text works too)</span>
     <kbd>↑ ↓</kbd><span>Faster / slower</span>
-    <kbd>← →</kbd><span>Jump back / forward two lines</span>
+    <kbd>← →</kbd><span>Jump back / forward two lines (presentation clickers too)</span>
     <kbd>+ −</kbd><span>Bigger / smaller text</span>
     <kbd>R</kbd><span>Back to the start</span>
     <kbd>V</kbd><span>Voice follow on / off</span>
@@ -350,776 +364,6 @@ body:has(#prompter:not([hidden]):not(.notch)) #toast{bottom:104px}
   </div>
   <div class="acts"><button class="btn primary" id="helpOk">Done</button></div></div></div>
 
-<script>
-(() => {
-'use strict';
-// Keep references: the prompter moves to another document when it floats, where getElementById can't see it.
-const els = {}; document.querySelectorAll('[id]').forEach(e => { els[e.id] = e; });
-const $ = id => els[id];
-const inFrame = (() => { try { return window.self !== window.top; } catch (e) { return true; } })();
-const store = {
-  get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
-  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
-};
-const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
-const uid = () => Math.random().toString(36).slice(2, 9) + Date.now().toString(36);
-const fmt = s => { s = Math.max(0, Math.round(s)); const m = Math.floor(s / 60); return m + ':' + String(s % 60).padStart(2, '0'); };
-
-const ICONS = {
-  restart: '<path d="M4 4.5V9h4.5"/><path d="M5.2 15a7.5 7.5 0 1 0 1.3-7.6L4 9"/>',
-  back: '<path d="M11.5 6.5 6 12l5.5 5.5M18.5 6.5 13 12l5.5 5.5"/>',
-  fwd: '<path d="M12.5 6.5 18 12l-5.5 5.5M5.5 6.5 11 12l-5.5 5.5"/>',
-  play: '<path d="M8 5.2v13.6L19 12z" fill="currentColor" stroke="none"/>',
-  pause: '<rect x="6.5" y="5" width="3.8" height="14" rx="1.2" fill="currentColor" stroke="none"/><rect x="13.7" y="5" width="3.8" height="14" rx="1.2" fill="currentColor" stroke="none"/>',
-  minus: '<path d="M6 12h12"/>',
-  plus: '<path d="M12 6v12M6 12h12"/>',
-  mirror: '<path d="M12 3v18" stroke-dasharray="2 2.4"/><path d="M9 7 4 17h5zM15 7l5 10h-5z"/>',
-  mic: '<rect x="9" y="3" width="6" height="11.5" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>',
-  notch: '<rect x="3" y="4.5" width="18" height="15" rx="3"/><path d="M8.5 4.5v1.8a2 2 0 0 0 2 2h3a2 2 0 0 0 2-2V4.5"/>',
-  pip: '<rect x="3" y="4.5" width="18" height="15" rx="2.6"/><rect x="11.5" y="10.5" width="7" height="6" rx="1.3" fill="currentColor" stroke="none"/>',
-  sliders: '<path d="M4 7.5h9.5M18.5 7.5H20M4 16.5h3.5M12.5 16.5H20"/><circle cx="16" cy="7.5" r="2.3"/><circle cx="10" cy="16.5" r="2.3"/>',
-  close: '<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>'
-};
-const svg = n => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICONS[n]}</svg>`;
-document.querySelectorAll('[data-ic]').forEach(b => b.innerHTML = svg(b.dataset.ic));
-
-/*ENGINE-START*/
-/* ---------- voice engine: lines up what was heard with the script ----------
-   Works across scripts, so Hindi speech (Devanagari) can follow a Hinglish script (Roman). */
-const Voice = (() => {
-  const norm = w => w.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f\u093c]/g, '').replace(/\u0901/g, '\u0902').replace(/[^\p{L}\p{N}\p{M}]/gu, '');
-  const DEV = /[\u0900-\u097f]/;
-  const CONS = { 'क':'k','ख':'k','ग':'g','घ':'g','ङ':'n','च':'c','छ':'c','ज':'j','झ':'j','ञ':'n','ट':'t','ठ':'t','ड':'d','ढ':'d','ण':'n','त':'t','थ':'t','द':'d','ध':'d','न':'n','प':'p','फ':'f','ब':'b','भ':'b','म':'m','य':'y','र':'r','ल':'l','व':'v','श':'s','ष':'s','स':'s','ह':'h','ळ':'l' };
-  const VOW = { 'अ':'a','आ':'a','इ':'i','ई':'i','उ':'u','ऊ':'u','ए':'e','ऐ':'e','ऑ':'o','ओ':'o','औ':'o','ऍ':'e','ऋ':'ri' };
-  const SIGN = { 'ा':'a','ि':'i','ी':'i','ु':'u','ू':'u','े':'e','ै':'e','ॉ':'o','ो':'o','ौ':'o','ॅ':'e','ृ':'ri' };
-  const SPECIAL = { 'यह':'ye','वह':'vo','ये':'ye','वो':'vo','yah':'ye','yeh':'ye','woh':'vo','wo':'vo','voh':'vo','vah':'vo' };
-  const tidy = k => k.replace(/([aeiou])n$/, '$1').replace(/([aeiou])h$/, '$1').replace(/(.)\1+/g, '$1');
-  function devKey(w) {
-    let out = ''; const c = [...w];
-    for (let i = 0; i < c.length; i++) {
-      const ch = c[i], nx = c[i + 1];
-      if (CONS[ch]) { out += CONS[ch]; if (nx && (CONS[nx] || nx === '\u0902' || VOW[nx])) out += 'a'; else if (!nx && c.length === 1) out += 'a'; }
-      else if (VOW[ch]) out += VOW[ch];
-      else if (SIGN[ch]) out += SIGN[ch];
-      else if (ch === '\u0902') out += 'n';
-    }
-    return tidy(out);
-  }
-  function romKey(w) {
-    return tidy(w.replace(/tion/g, 'san').replace(/ph/g, 'f').replace(/chh?|tch/g, 'C').replace(/sh/g, 's').replace(/ck/g, 'k').replace(/c(?=[eiy])/g, 's').replace(/[cq]/g, 'k').replace(/C/g, 'c')
-      .replace(/x/g, 'ks').replace(/([aeo])w(?![aeiou])/g, '$1').replace(/w/g, 'v').replace(/z/g, 'j').replace(/([bdgjkt])h/g, '$1')
-      .replace(/ee|ii/g, 'i').replace(/oo|uu/g, 'u').replace(/aa/g, 'a').replace(/ai|ay|ei|ey/g, 'e').replace(/au|ou/g, 'o').replace(/y(?![aeiou])/g, 'i'));
-  }
-  const skel = k => k.replace(/[aeiou]/g, '').replace(/n(?=[kgcjtdpbm])/g, '').replace(/m(?=[pb])/g, '').replace(/(.)\1+/g, '$1');
-  const STOP = new Set(('a an the and or but of to in on at by for from with as is are was were be been am it its this that these those i we you he she they me us him her them my our your his their so if not no do does did have has had will would can could one there what which who when how '
-    + 'ka ki ke ko se me mein main hai hain ho hu hoon tha the thi aur ya to toh bhi hi ne na par pe ye yeh vo wo woh ek jo kya '
-    + 'का की के को से में मैं है हैं हो हूं था थे थी और या तो भी ही ने ना पर पे यह ये वह वो एक जो क्या '
-    + 'el la los las de y en un una que es se no le les et un une du des est que der die das und ist ein eine zu den von').split(' '));
-  const NUMW = new Set(('zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty thirty forty fifty sixty seventy eighty ninety hundred thousand lakh lakhs crore crores million billion percent rupees rupee dollars dollar point '
-    + 'ek do teen char chaar paanch panch chhe saat aath nau das bees pachas sau hazaar hazar rupaye pratishat '
-    + 'एक दो तीन चार पांच छह सात आठ नौ दस बीस पचास सौ हजार लाख करोड़ रुपये प्रतिशत').split(' ').map(norm));
-  function token(raw) {
-    const n = norm(raw); if (!n) return null;
-    const dev = DEV.test(n), key = SPECIAL[n] || (dev ? devKey(n) : romKey(n));
-    return { n, dev, key, sk: skel(key), digit: /\p{N}/u.test(n), num: /\p{N}/u.test(n) || NUMW.has(n), w: STOP.has(n) ? .4 : n.length < 4 ? .8 : 1 };
-  }
-  function near(a, b, max) { // edit distance, capped
-    if (Math.abs(a.length - b.length) > max) return false;
-    let p = Array.from({ length: b.length + 1 }, (_, i) => i);
-    for (let i = 1; i <= a.length; i++) { const q = [i]; for (let j = 1; j <= b.length; j++) q[j] = Math.min(p[j] + 1, q[j - 1] + 1, p[j - 1] + (a[i - 1] !== b[j - 1])); p = q; }
-    return p[b.length] <= max;
-  }
-  function sim(a, b) {
-    if (a.n === b.n) return 1;
-    if (a.num && b.num && (a.digit || b.digit)) return a.digit && b.digit ? 0 : .6;
-    if (a.digit || b.digit) return 0;
-    const L = Math.min(a.n.length, b.n.length);
-    if (a.dev === b.dev) {
-      if (!a.dev && a.sk.length > 1 && a.key === b.key) return .85;
-      if (L >= 7 && near(a.n, b.n, 2)) return .75;
-      if (L >= 4 && a.n[0] === b.n[0] && near(a.n, b.n, 1)) return .75;
-      return 0;
-    }
-    if (a.key === b.key) return .95;
-    if (a.sk.length < 2 || b.sk.length < 2) return 0;
-    if (a.sk === b.sk) return a.sk.length > 2 || a.key[0] === b.key[0] ? .85 : .5;
-    return Math.min(a.sk.length, b.sk.length) >= 4 && near(a.sk, b.sk, 1) ? .65 : 0;
-  }
-  const TAIL = 8, BACK = 40, AHEAD = 70;
-  // Evidence needed to move d words: small steps are cheap, big jumps need a run of matches.
-  // One long word that appears only once nearby ("teleprompter") is enough to catch up a few words.
-  const landmark = (words, at, j, a, s) => s >= .95 && a.n.length >= 8 && j - at >= 3 && j - at <= 7
-    && words.slice(Math.max(0, at - 12), at + 25).filter(w => sim(a, w) >= .75).length === 1;
-  const need = d => d < 0 ? 2.6 : d <= 2 ? .7 : d <= 6 ? 1.5 : d <= 15 ? 2.3 : 3.1;
-  function locate(words, at, heard) {
-    const t = heard.slice(-TAIL), n = t.length; if (!n) return at;
-    const lo = Math.max(0, at - BACK), hi = Math.min(words.length, at + AHEAD), m = hi - lo;
-    let prev = new Float64Array(m + 1), best = at, bestV = -Infinity, hold = 0;
-    let pHits = new Int16Array(m + 1);
-    for (let i = 1; i <= n; i++) {
-      const row = new Float64Array(m + 1), hits = new Int16Array(m + 1), end = new Uint8Array(m + 1);
-      for (let j = 1; j <= m; j++) {
-        const a = t[i - 1], b = words[lo + j - 1], s = sim(a, b);
-        let v = 0, h = 0;
-        const up = prev[j] - (a.num ? .05 : .35), left = row[j - 1] - (b.num ? .05 : .35);
-        if (up > v) { v = up; h = pHits[j]; }
-        if (left > v) { v = left; h = hits[j - 1]; }
-        if (s > 0) { const d = prev[j - 1] + s * Math.min(a.w, b.w); if (d >= v) { v = d; h = pHits[j - 1] + 1; end[j] = 1; } }
-        row[j] = v; hits[j] = h;
-      }
-      if (i === n) {
-        hold = at > lo ? row[at - lo] : 0; // how well "stay here" explains what was heard
-        for (let j = 1; j <= m; j++) {
-          const d = lo + j - at;
-          if (!end[j] || d === 0) continue;
-          const mark = landmark(words, at, lo + j, t[n - 1], sim(t[n - 1], words[lo + j - 1]));
-          if (!mark && row[j] < (at === 0 && d === 1 ? .4 : need(d))) continue;
-          if (!mark && d > 6 && hits[j] < 3 || d > 15 && hits[j] < 4) continue;
-          if (d < 0 && (hits[j] < 4 || row[j] < hold + 1)) continue;
-          if (!mark && d > 2 && row[j] < hold + .3) continue;
-          const v = row[j] - Math.abs(d) * (d < 0 ? .04 : .02);
-          if (v > bestV) { bestV = v; best = lo + j; }
-        }
-      }
-      prev = row; pHits = hits;
-    }
-    return best;
-  }
-  return { token, sim, locate, norm };
-})();
-/*ENGINE-END*/
-
-/* ---------- settings ---------- */
-const INDIA = /^Asia\/(Kolkata|Calcutta)$/.test(Intl.DateTimeFormat().resolvedOptions().timeZone || '');
-const HOME_LANG = INDIA || /-IN$/i.test(navigator.language) ? 'en-IN' : /^en-GB/i.test(navigator.language) ? 'en-GB' : 'en-US';
-const DEF = { fontSize: 56, lineHeight: 1.35, width: 78, wpm: 140, align: 'left', font: 'sans', theme: 'dark', mirrorX: false, mirrorY: false, countdown: 3, guide: true, guidePos: 33, fade: true, lang: HOME_LANG, said: true, notch: false, notchW: 620, notchH: 190 };
-const S = Object.assign({}, DEF, store.get('prompter.settings', {}));
-if (!store.get('prompter.lang2', 0)) { if (S.lang === 'en-US') S.lang = HOME_LANG; store.set('prompter.lang2', 1); } // once: the old default was always US English
-const saveS = () => store.set('prompter.settings', S);
-
-/* ---------- scripts ---------- */
-const SAMPLE = `Hi, I'm reading this from a teleprompter, and it is listening to me.
-
-Press V, allow the microphone, and just start talking. The words dim as I say them, and the script moves at my pace.
-
-If I stop to think, it waits. If I add a few words of my own, it stays with me. [smile]
-
-Before a video call, press Float and drag the small window under your webcam. Anything in square brackets is a cue for me, not something to read out. [pause]
-
-Now replace this with your own script. Look at the camera, take a breath, and go.`;
-
-let scripts = store.get('prompter.scripts', null);
-if (!Array.isArray(scripts) || !scripts.length) scripts = [{ id: uid(), title: 'Welcome to Prompter', body: SAMPLE, updated: Date.now() }];
-let curId = store.get('prompter.current', scripts[0].id);
-if (!scripts.some(s => s.id === curId)) curId = scripts[0].id;
-const cur = () => scripts.find(s => s.id === curId);
-const saveScripts = () => { store.set('prompter.scripts', scripts); store.set('prompter.current', curId); };
-
-const app = $('app'), titleEl = $('title'), bodyEl = $('body');
-
-function when(t) {
-  const d = new Date(t), n = new Date();
-  if (d.toDateString() === n.toDateString()) return d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-  const y = new Date(n); y.setDate(n.getDate() - 1);
-  if (d.toDateString() === y.toDateString()) return 'Yesterday';
-  return d.toLocaleDateString([], { day: 'numeric', month: 'short' });
-}
-function renderList() {
-  const q = $('search').value.trim().toLowerCase();
-  const items = [...scripts].sort((a, b) => b.updated - a.updated)
-    .filter(s => !q || (s.title + ' ' + s.body).toLowerCase().includes(q));
-  $('list').innerHTML = items.map(s => {
-    const prev = s.body.replace(/\s+/g, ' ').trim().slice(0, 80) || 'No text';
-    return `<li class="${s.id === curId ? 'sel' : ''}"><button data-id="${esc(s.id)}"><b>${esc(s.title || 'Untitled script')}</b><small><time>${esc(when(s.updated))}</time>${esc(prev)}</small></button></li>`;
-  }).join('') || '<li class="empty">No matching scripts</li>';
-}
-function stats() {
-  const b = bodyEl.value;
-  const w = (b.replace(/\[[^\]]*\]/g, ' ').match(/\S+/g) || []).length;
-  const sec = w / S.wpm * 60 + pauseTotal(b);
-  $('stats').textContent = `${w.toLocaleString()} words · about ${sec < 60 ? Math.max(w ? 5 : 0, Math.round(sec / 5) * 5) + ' sec' : fmt(sec)} at ${S.wpm} words/min`;
-}
-function loadEditor() { const s = cur(); titleEl.value = s.title; bodyEl.value = s.body; stats(); renderList(); }
-function select(id) { if (open) closePrompter(); curId = id; saveScripts(); loadEditor(); syncGoal(); app.classList.remove('sbopen'); }
-let saveT;
-function touch() {
-  const s = cur(); s.title = titleEl.value; s.body = bodyEl.value; s.updated = Date.now();
-  stats(); clearTimeout(saveT); saveT = setTimeout(() => { saveScripts(); renderList(); }, 250);
-  if (open) { keepAnchor(() => renderText()); }
-}
-function newScript(title = 'Untitled script', body = '') {
-  const s = { id: uid(), title, body, updated: Date.now() };
-  scripts.push(s); select(s.id);
-  if (!body) { titleEl.focus(); titleEl.select(); } else bodyEl.focus();
-}
-
-$('list').addEventListener('click', e => { const b = e.target.closest('button[data-id]'); if (b) select(b.dataset.id); });
-$('search').addEventListener('input', renderList);
-titleEl.addEventListener('input', touch);
-titleEl.addEventListener('keydown', e => { if (e.key === 'Enter' && !(e.metaKey || e.ctrlKey)) { e.preventDefault(); bodyEl.focus(); } });
-bodyEl.addEventListener('input', touch);
-$('newBtn').addEventListener('click', () => newScript());
-$('startBtn').addEventListener('click', openPrompter);
-if (!('documentPictureInPicture' in window) || inFrame) { $('floatStart').hidden = true; $('floatBtn').hidden = true; }
-$('floatStart').addEventListener('click', () => { if (!open) openPrompter(); if (open && !pipWin) toggleFloat(); });
-const intro = on => { $('intro').hidden = !on; if (!on) store.set('prompter.intro', 1); };
-$('introX').addEventListener('click', () => intro(false));
-$('introTry').addEventListener('click', () => { intro(false); openPrompter(); if (open) startVoice(); });
-async function copy(text, msg) { try { await navigator.clipboard.writeText(text); toast(msg); return true; } catch (e) { toast('Your browser blocked copying'); return false; } }
-
-/* ---------- share by link: the script travels inside the link, after the #, which browsers don't send to the server ---------- */
-const b64 = { to: u => { let s = ''; u.forEach(x => { s += String.fromCharCode(x); }); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }, from: t => Uint8Array.from(atob(t.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)) };
-const LIMIT = 300000;
-async function squeeze(stream, max) {
-  const r = stream.getReader(), parts = []; let n = 0;
-  for (;;) { const { done, value } = await r.read(); if (done) break; n += value.length; if (n > max) { r.cancel(); throw new Error('too big'); } parts.push(value); }
-  const out = new Uint8Array(n); let o = 0; parts.forEach(p => { out.set(p, o); o += p.length; }); return out;
-}
-$('shareBtn').addEventListener('click', async () => {
-  const s = cur(); if (!s.body.trim()) { toast('Write something first'); return; }
-  if (!('CompressionStream' in window)) { toast('Update your browser to share by link'); return; }
-  const raw = new Blob([JSON.stringify({ t: s.title, b: s.body, g: s.goal || 0 })]);
-  const url = location.origin + location.pathname + '#s=' + b64.to(await squeeze(raw.stream().pipeThrough(new CompressionStream('deflate-raw')), LIMIT));
-  if (url.length > 16000) { toast('This script is too long for a link. Use Export instead.'); return; }
-  copy(url, 'Link copied. Anyone who has it can read this script.');
-});
-async function openShared() {
-  const m = location.hash.match(/^#s=([\w-]+)$/); if (!m) return;
-  history.replaceState(null, '', location.pathname + location.search);
-  try {
-    const d = JSON.parse(new TextDecoder().decode(await squeeze(new Blob([b64.from(m[1])]).stream().pipeThrough(new DecompressionStream('deflate-raw')), LIMIT)));
-    if (typeof d.b !== 'string' || !d.b.trim()) throw new Error('empty');
-    const t = String(d.t || 'Shared script').slice(0, 200), same = scripts.find(s => s.body === d.b && s.title === t);
-    if (same) select(same.id); else { newScript(t, d.b); if (d.g > 0) { cur().goal = Math.round(+d.g) || 0; saveScripts(); syncGoal(); } }
-    toast('Shared script added to your library');
-  } catch (e) { toast('That link is damaged or incomplete'); }
-}
-window.addEventListener('hashchange', openShared);
-$('copyBtn').addEventListener('click', async () => {
-  try { await navigator.clipboard.writeText(bodyEl.value); toast('Script copied'); } catch (e) { bodyEl.select(); toast('Press Ctrl/⌘ + C to copy'); }
-});
-$('delBtn').addEventListener('click', () => ask(`Delete “${cur().title || 'Untitled script'}”?`, "This can't be undone.", () => {
-  scripts = scripts.filter(s => s.id !== curId);
-  if (!scripts.length) scripts.push({ id: uid(), title: 'Untitled script', body: '', updated: Date.now() });
-  curId = [...scripts].sort((a, b) => b.updated - a.updated)[0].id; saveScripts(); loadEditor(); toast('Script deleted');
-}));
-if (inFrame) $('exportBtn').hidden = true;
-$('exportBtn').addEventListener('click', () => {
-  const s = cur(); const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([s.body], { type: 'text/plain' }));
-  a.download = (s.title || 'script').replace(/[^\w\- ]+/g, '').trim() + '.txt'; a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-});
-function importFile(f) {
-  if (!f) return;
-  if (!/^text\//.test(f.type) && !/\.(txt|md)$/i.test(f.name)) return toast('Only .txt or .md files can be imported');
-  const r = new FileReader();
-  r.onload = () => { newScript(f.name.replace(/\.[^.]+$/, ''), String(r.result)); toast('Imported ' + f.name); };
-  r.readAsText(f);
-}
-$('importFile').addEventListener('change', e => { importFile(e.target.files[0]); e.target.value = ''; });
-const ed = $('editor');
-ed.addEventListener('dragover', e => { if ([...e.dataTransfer.types].includes('Files')) { e.preventDefault(); ed.classList.add('drop'); } });
-ed.addEventListener('dragleave', e => { if (e.target === ed || !ed.contains(e.relatedTarget)) ed.classList.remove('drop'); });
-ed.addEventListener('drop', e => { ed.classList.remove('drop'); if (e.dataTransfer.files.length) { e.preventDefault(); importFile(e.dataTransfer.files[0]); } });
-
-/* ---------- window chrome ---------- */
-const mobile = () => matchMedia('(max-width:760px)').matches;
-function toggleSidebar() { if (mobile()) app.classList.toggle('sbopen'); else app.classList.toggle('nosb'); }
-$('sbBtn').addEventListener('click', toggleSidebar);
-document.addEventListener('click', e => {
-  if (mobile() && app.classList.contains('sbopen') && !e.target.closest('#sidebar,#sbBtn')) app.classList.remove('sbopen');
-});
-async function fullscreen(el) {
-  try {
-    if (document.fullscreenElement) await document.exitFullscreen();
-    else await (el || document.documentElement).requestFullscreen();
-  } catch (e) { toast('Full screen isn’t allowed here'); }
-}
-document.querySelectorAll('[data-light]').forEach(b => b.addEventListener('click', () => {
-  const k = b.dataset.light;
-  if (k === 'red') { if (open) closePrompter(); else toast('Nothing to close: the prompter isn’t open'); }
-  if (k === 'yellow') toggleSidebar();
-  if (k === 'green') fullscreen();
-}));
-
-/* ---------- toast & sheets ---------- */
-let toastT;
-function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 3200); }
-let sheetFn = null;
-function ask(title, msg, fn) { $('sheetT').textContent = title; $('sheetMsg').textContent = msg; sheetFn = fn; $('sheet').hidden = false; $('sheetOk').focus(); }
-$('sheetNo').addEventListener('click', () => { $('sheet').hidden = true; });
-$('sheetOk').addEventListener('click', () => { $('sheet').hidden = true; if (sheetFn) sheetFn(); sheetFn = null; });
-$('sheet').addEventListener('click', e => { if (e.target.id === 'sheet') $('sheet').hidden = true; });
-const showHelp = () => { $('help').hidden = false; $('helpOk').focus(); };
-$('helpOk').addEventListener('click', () => { $('help').hidden = true; });
-$('help').addEventListener('click', e => { if (e.target.id === 'help') $('help').hidden = true; });
-
-/* ---------- prompter ---------- */
-const P = $('prompter'), scroller = $('scroller'), textEl = $('text');
-let open = false, playing = false, pos = 0, lastSet = -1, target = null, lastT = 0, elapsed = 0, loopId = 0;
-let words = [], wordEls = [], vIdx = 0, saidUpTo = 0;
-let pipWin = null, cd = null;
-const W = () => pipWin || window;
-
-// [pause] holds auto-scroll for 2 seconds, [pause 5] for 5. Voice follow already waits by itself.
-const pauseSec = c => { const m = c.match(/^\[\s*pause(?:\s+(\d+(?:\.\d+)?)\s*(?:s|sec|seconds?)?)?\s*\]$/i); return m ? clamp(m[1] ? +m[1] : 2, .5, 60) : 0; };
-const pauseTotal = b => (b.match(/\[[^\]]*\]/g) || []).reduce((a, c) => a + pauseSec(c), 0);
-let pauseEls = [], hold = 0;
-const pauseAt = e => Math.min(maxScroll() - 1, e.offsetTop + e.offsetHeight / 2 - guideY() + lhPx() * .4);
-function endHold() { hold = 0; pauseEls.forEach(e => e.classList.remove('now')); }
-function renderText() {
-  words = [];
-  const html = cur().body.split('\n').map(line => {
-    if (!line.trim()) return '<p class="gap"></p>';
-    return '<p>' + line.split(/(\[[^\]]*\])/).map(seg => {
-      if (/^\[[^\]]*\]$/.test(seg)) { const s = pauseSec(seg); return `<span class="cue"${s ? ` data-s="${s}"` : ''}>${esc(seg.slice(1, -1))}</span>`; }
-      return seg.split(/(\s+)/).map(tok => {
-        if (!tok) return '';
-        if (/^\s+$/.test(tok)) return ' ';
-        const n = Voice.norm(tok);
-        if (!n) return esc(tok);
-        const i = words.push(Voice.token(tok)) - 1;
-        return `<span class="w" data-i="${i}">${esc(tok)}</span>`;
-      }).join('');
-    }).join('') + '</p>';
-  }).join('');
-  textEl.innerHTML = html;
-  wordEls = [...textEl.querySelectorAll('.w')]; pauseEls = [...textEl.querySelectorAll('.cue[data-s]')]; hold = 0;
-  vIdx = clamp(vIdx, 0, words.length); saidUpTo = 0; markSaid(vIdx);
-}
-const lhPx = () => parseFloat(textEl.ownerDocument.defaultView.getComputedStyle(textEl).fontSize) * S.lineHeight;
-const guideY = () => scroller.clientHeight * S.guidePos / 100;
-const maxScroll = () => Math.max(0, scroller.scrollHeight - scroller.clientHeight);
-// The whole script takes words / wpm minutes, whatever the text size or width.
-const pxPerSec = () => maxScroll() / Math.max(1, words.length) * S.wpm / 60;
-
-function layout() {
-  if (!open) return;
-  P.classList.toggle('compact', (S.notch && !pipWin) || P.clientWidth < 720 || P.clientHeight < 340);
-  const lh = lhPx(), H = scroller.clientHeight, gy = guideY();
-  textEl.style.paddingTop = Math.max(0, gy - lh / 2) + 'px';
-  textEl.style.paddingBottom = Math.max(0, H - gy - lh / 2) + 'px';
-  const vis = S.mirrorY ? H - gy : gy;
-  P.style.setProperty('--gy', vis + 'px');
-  P.style.setProperty('--lhpx', lh + 'px');
-}
-// word index sitting on the reading line
-function anchorWord() {
-  const y = pos + guideY();
-  let best = 0;
-  for (let i = 0; i < wordEls.length; i++) { const e = wordEls[i]; if (e.offsetTop + e.offsetHeight / 2 <= y + 2) best = i; else break; }
-  return best;
-}
-const wordTop = i => { const e = wordEls[clamp(i, 0, wordEls.length - 1)]; return e ? e.offsetTop + e.offsetHeight / 2 - guideY() : 0; };
-/* ---------- voice glide ----------
-   Browsers report words a moment after they're spoken, so following the last word heard always trails.
-   Instead, keep moving at the reader's own pace between results, a few words past the last match at most. */
-const DELAY = .7, MAX_LEAD = 4;
-let glide = false, moves = [], far = 0;
-function stopGlide() { glide = false; moves = []; far = 0; }
-function noteMove(from, to) {
-  const t = performance.now() / 1000;
-  if (to < from || to - from > 8) { moves = []; far = 0; }
-  moves.push([t, to]); while (moves.length > 2 && t - moves[0][0] > 4) moves.shift();
-  glide = true;
-}
-function pace() { // words per second over the last few seconds
-  const a = moves[0], b = moves[moves.length - 1];
-  return a && b[0] - a[0] > 1 ? clamp((b[1] - a[1]) / (b[0] - a[0]), 1, 4.5) : S.wpm / 60;
-}
-function flowTop(f) { // scroll position for a fractional word index; moves steadily along the line, not line by line
-  const e = wordEls[clamp(Math.floor(f), 0, wordEls.length - 1)]; if (!e) return 0;
-  const along = clamp((e.offsetLeft - textEl.offsetLeft + e.offsetWidth * (f % 1)) / Math.max(1, textEl.clientWidth), 0, 1);
-  return e.offsetTop + e.offsetHeight / 2 - guideY() + (along - .35) * lhPx();
-}
-function glideTarget() {
-  const since = performance.now() / 1000 - moves[moves.length - 1][0];
-  // Don't slide into the next paragraph while two or more words of this one are still unheard.
-  const here = wordEls[Math.min(vIdx + 1, words.length - 1)].parentElement.lastElementChild;
-  let end = here; while (end && !end.classList.contains('w')) end = end.previousElementSibling;
-  far = Math.max(far, Math.min(end ? +end.dataset.i + .99 : words.length - 1, vIdx - 1 + Math.min(MAX_LEAD, pace() * (since + DELAY))));
-  return clamp(flowTop(far), 0, maxScroll());
-}
-function keepAnchor(fn) {
-  if (!open || !wordEls.length) { fn(); layout(); return; }
-  const a = anchorWord(), off = (pos + guideY()) - (wordEls[a].offsetTop + wordEls[a].offsetHeight / 2);
-  fn(); layout();
-  if (wordEls.length) { pos = clamp(wordTop(a) + off, 0, maxScroll()); scroller.scrollTop = pos; lastSet = scroller.scrollTop; if (target != null) target = voiceOn ? wordTop(Math.max(0, vIdx - 1)) : null; }
-}
-
-function applyS(opts = {}) {
-  const run = () => {
-    P.style.setProperty('--fs', S.fontSize + 'px');
-    P.style.setProperty('--lh', S.lineHeight);
-    P.style.setProperty('--w', S.width + '%');
-    P.style.setProperty('--al', S.align);
-    P.style.setProperty('--nw', S.notchW + 'px');
-    P.style.setProperty('--nh', S.notchH + 'px');
-    ['dark', 'light', 'amber'].forEach(t => P.classList.toggle('t-' + t, S.theme === t));
-    ['sans', 'round', 'serif', 'mono'].forEach(f => P.classList.toggle('f-' + f, S.font === f));
-    P.classList.toggle('notch', S.notch && !pipWin);
-    P.classList.toggle('noguide', !S.guide);
-    P.classList.toggle('nofade', !S.fade);
-    P.classList.toggle('nosaid', !S.said);
-    scroller.style.transform = (S.mirrorX || S.mirrorY) ? `scale(${S.mirrorX ? -1 : 1},${S.mirrorY ? -1 : 1})` : '';
-    $('spd').textContent = S.wpm;
-    $('mirBtn').classList.toggle('on', S.mirrorX || S.mirrorY);
-    $('notchBtn').classList.toggle('on', S.notch);
-    syncPanel();
-  };
-  if (opts.anchor === false) { run(); layout(); } else keepAnchor(run);
-  saveS();
-}
-
-function openPrompter() {
-  if (!cur().body.trim()) { toast('Write something first'); bodyEl.focus(); return; }
-  open = true; P.hidden = false; vIdx = 0; elapsed = 0; target = null; pos = 0;
-  resetTake(); renderText(); applyS({ anchor: false }); useGoal();
-  scroller.scrollTop = 0; lastSet = -1; $('hint').hidden = false;
-  updPlay(); updMeta(true); kick(); poke();
-  if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
-}
-function closePrompter() {
-  const rep = makeReport();
-  pause(); stopVoice(); $('panel').hidden = true; open = false;
-  if (pipWin) pipWin.close();
-  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-  P.hidden = true; P.classList.remove('idle');
-  if (rep) showReport(rep);
-}
-/* ---------- take report ---------- */
-const FILLERS = ['um', 'uh', 'umm', 'hmm', 'like', 'basically', 'actually', 'literally', 'you know', 'i mean', 'kind of', 'sort of', 'matlab', 'yaani', 'मतलब', 'यानी', 'बेसिकली', 'एक्चुअली'];
-function makeReport() {
-  if (!take || take.hits < 20 || take.end < 10) return null;
-  const count = (t, f) => t.split(' ' + f + ' ').length - 1;
-  const pad = a => ' ' + a.join('  ') + ' ', said = pad(take.said), script = pad(words.slice(0, take.hits).map(w => w.n));
-  const fills = FILLERS.map(f => { const k = Voice.norm(f.replace(/ /g, '')) && f.split(' ').map(Voice.norm).join('  '); return [f, count(said, k) - count(script, k)]; }).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1]);
-  return { time: Math.round(take.end), wpm: Math.round(take.hits / take.end * 60), fills, n: fills.reduce((a, x) => a + x[1], 0), done: take.hits / words.length, goal: cur().goal || 0 };
-}
-let lastRep = null;
-function showReport(r) {
-  const s = cur(), old = s.last; lastRep = r;
-  $('repTime').textContent = fmt(r.time); $('repWpm').textContent = r.wpm; $('repFill').textContent = r.n;
-  const notes = [];
-  if (r.done < .97) notes.push(`You read ${Math.round(r.done * 100)}% of the script.`);
-  if (r.goal && r.done >= .97) { const d = r.time - r.goal; notes.push(Math.abs(d) <= 3 ? `Right on your ${fmt(r.goal)} target.` : `${Math.abs(d)} seconds ${d > 0 ? 'over' : 'under'} your ${fmt(r.goal)} target.`); }
-  notes.push(r.wpm > 170 ? 'That’s quick. Most listeners find 130–160 easier to follow.' : r.wpm < 110 ? 'That’s slow and deliberate. 130–160 is a typical talking pace.' : 'That’s a comfortable talking pace.');
-  if (r.n) notes.push('Fillers heard: ' + r.fills.slice(0, 4).map(x => `“${x[0]}” ×${x[1]}`).join(', ') + '. Browsers often leave out “um” and “uh”, so the real number may be higher.');
-  if (old) notes.push(`Last time: ${fmt(old.time)} at ${old.wpm} words/min, ${old.n} filler${old.n === 1 ? '' : 's'}.`);
-  $('repNotes').innerHTML = notes.map(x => `<li>${esc(x)}</li>`).join('');
-  s.last = { time: r.time, wpm: r.wpm, n: r.n }; saveScripts();
-  $('report').hidden = false; $('repOk').focus();
-}
-$('repOk').addEventListener('click', () => { $('report').hidden = true; });
-$('report').addEventListener('click', e => { if (e.target.id === 'report') $('report').hidden = true; });
-$('repAgain').addEventListener('click', () => { $('report').hidden = true; openPrompter(); startVoice(); });
-$('repCopy').addEventListener('click', () => copy(`My take on Prompter: ${fmt(lastRep.time)}, ${lastRep.wpm} words/min, ${lastRep.n} extra filler${lastRep.n === 1 ? '' : 's'}. Try yours: https://marotiyariddhi.github.io/prompter/`, 'Result copied'));
-
-/* ---------- motion loop ---------- */
-function kick() {
-  const id = ++loopId, w = W(); lastT = performance.now();
-  const f = () => { if (id !== loopId || !open) return; step(); w.requestAnimationFrame(f); };
-  w.requestAnimationFrame(f);
-}
-function step() {
-  const now = performance.now(), dt = Math.min(0.1, (now - lastT) / 1000); lastT = now;
-  if (lastSet >= 0 && Math.abs(scroller.scrollTop - lastSet) > 2) { pos = scroller.scrollTop; target = null; stopGlide(); }
-  const max = maxScroll();
-  if (voiceOn && !voicePaused && glide) target = glideTarget();
-  if (target != null) {
-    if (hold) endHold();
-    pos += (target - pos) * Math.min(1, dt * (voiceOn ? 6 : 7));
-    if (Math.abs(target - pos) < .5) { pos = target; if (!voiceOn) target = null; }
-  } else if (playing && hold > 0) {
-    hold -= dt; if (hold <= 0) endHold();
-  } else if (playing) {
-    const from = pos; pos += pxPerSec() * dt;
-    const c = pauseEls.find(e => { const y = pauseAt(e); return from < y && y <= pos; });
-    if (c) { pos = pauseAt(c); hold = +c.dataset.s; c.classList.add('now'); }
-    if (pos >= max) { pos = max; pause(); }
-  }
-  pos = clamp(pos, 0, max);
-  if (Math.abs(scroller.scrollTop - pos) > .4) scroller.scrollTop = pos;
-  lastSet = scroller.scrollTop;
-  if (playing || (voiceOn && !voicePaused && vIdx > 0 && vIdx < words.length)) elapsed += dt;
-  $('prog').style.width = (max ? pos / max * 100 : 0) + '%';
-  updMeta();
-}
-let metaKey = '';
-function updMeta(force) {
-  const max = maxScroll();
-  const left = voiceOn ? (words.length - vIdx) / S.wpm * 60 : (max - pos) / Math.max(1, pxPerSec()) + hold + pauseEls.reduce((a, e) => a + (pauseAt(e) > pos + .5 ? +e.dataset.s : 0), 0);
-  const k = Math.round(elapsed) + '|' + Math.round(left);
-  if (k === metaKey && !force) return; metaKey = k;
-  $('elapsed').textContent = fmt(elapsed);
-  const g = cur().goal;
-  if (voiceOn && g && vIdx > 8) { const off = Math.round(elapsed - vIdx / words.length * g); $('remain').textContent = Math.abs(off) < 4 ? 'on time' : Math.abs(off) + 's ' + (off > 0 ? 'behind' : 'ahead'); }
-  else $('remain').textContent = '−' + fmt(left) + ' left';
-}
-
-/* ---------- playback ---------- */
-function updPlay() {
-  const on = playing || !!cd || (voiceOn && !voicePaused);
-  const b = $('playBtn'); b.innerHTML = svg(on ? 'pause' : 'play'); b.setAttribute('aria-label', on ? 'Pause' : 'Play');
-  if (on) $('hint').hidden = true;
-  $('liveState').textContent = voicePaused ? 'Paused' : 'Listening';
-  $('live').classList.toggle('paused', voicePaused);
-}
-function play() {
-  if (voiceOn) { voicePaused = false; forgetHeard(); updPlay(); poke(); return; }
-  if (playing || cd) return;
-  target = null;
-  if (pos >= maxScroll() - 1) { pos = 0; scroller.scrollTop = 0; }
-  if (S.countdown > 0 && pos < 4) countdown(S.countdown);
-  else { playing = true; updPlay(); }
-  poke();
-}
-function countdown(n) {
-  const c = $('count'), w = W();
-  let k = n;
-  const tick = () => {
-    if (k === 0) { c.innerHTML = ''; cd = null; playing = true; updPlay(); poke(); return; }
-    c.innerHTML = `<span>${k}</span>`; k--;
-    cd = { w, t: w.setTimeout(tick, 1000) };
-  };
-  tick(); updPlay();
-}
-function pause() {
-  if (cd) { cd.w.clearTimeout(cd.t); cd = null; $('count').innerHTML = ''; }
-  if (voiceOn) { voicePaused = true; target = null; stopGlide(); }
-  playing = false; updPlay(); P.classList.remove('idle');
-}
-function toggle() { (playing || cd || (voiceOn && !voicePaused)) ? pause() : play(); }
-function restart() {
-  endHold();
-  pause(); target = null; pos = 0; scroller.scrollTop = 0; elapsed = 0; vIdx = 0; forgetHeard(); resetTake(); markSaid(0); updMeta(true); $('hint').hidden = false;
-}
-function nudge(dir) {
-  const base = target != null ? target : pos;
-  target = clamp(base + dir * lhPx() * 2, 0, maxScroll());
-  if (voiceOn) { forgetHeard(); const t = target; vIdx = clamp(wordIndexAt(t + guideY()), 0, words.length); markSaid(vIdx); target = t; }
-}
-function wordIndexAt(y) { let i = 0; while (i < wordEls.length && wordEls[i].offsetTop + wordEls[i].offsetHeight / 2 < y) i++; return i; }
-function setSpeed(v) { S.wpm = clamp(Math.round(v / 5) * 5, 40, 260); clearGoal(); applyS({ anchor: false }); updMeta(true); stats(); }
-/* ---------- finish on time ---------- */
-function parseTime(t) {
-  t = t.trim().toLowerCase(); let m;
-  if ((m = t.match(/^(\d+):(\d{1,2})$/))) return +m[1] * 60 + +m[2];
-  if ((m = t.match(/^(\d+)\s*s(ec)?$/))) return +m[1];
-  if ((m = t.match(/^(\d+(?:\.\d+)?)\s*(m|min)?$/))) return Math.round(m[1] * 60);
-  return 0;
-}
-function clearGoal() { if (!cur().goal || voiceOn) return; cur().goal = 0; saveScripts(); syncGoal(); }
-function syncGoal() { const g = cur().goal; $('goal').value = g ? fmt(g) : ''; $('goalOut').textContent = g ? 'pace set to ' + S.wpm : 'sets the pace for you'; }
-function useGoal(say) {
-  const g = cur().goal, n = words.length; if (!g || !n) { syncGoal(); return; }
-  const need = Math.round(n / Math.max(1, g - pauseTotal(cur().body)) * 60); S.wpm = clamp(need, 40, 260);
-  applyS({ anchor: false }); syncGoal(); updMeta(true); stats();
-  if (!say) return;
-  if (need > 170) toast(`That needs ${need} words a minute, which is fast. Cut about ${n - Math.round(g / 60 * 150)} words to speak comfortably.`);
-  else if (need < 40) toast(`That’s more time than this script fills, even at 40 words a minute.`);
-  else toast(`Pace set to ${S.wpm} words a minute`);
-}
-$('goal').addEventListener('change', e => {
-  const v = e.target.value.trim(), g = v ? parseTime(v) : 0;
-  if (v && !g) { toast('Type a time like 2:00 or 90s'); syncGoal(); return; }
-  cur().goal = g; saveScripts(); useGoal(true);
-});
-$('goal').addEventListener('keydown', e => { if (e.key === 'Enter') e.target.blur(); });
-function setFont(v) { S.fontSize = clamp(v, 20, 140); applyS(); }
-
-/* ---------- voice follow ---------- */
-const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-let rec = null, voiceOn = false, voicePaused = false;
-function markSaid(n) {
-  n = clamp(n, 0, wordEls.length);
-  const a = Math.min(saidUpTo, n), b = Math.max(saidUpTo, n);
-  for (let i = a; i < b; i++) wordEls[i].classList.toggle('said', i < n);
-  saidUpTo = n;
-}
-// Everything heard this session. `cut` marks where matching starts again after a manual jump or a pause.
-let finals = [], interim = [], cut = 0, netFails = 0;
-const heardLen = () => finals.length + interim.length;
-const forgetHeard = () => { cut = heardLen(); stopGlide(); };
-let take = null;
-function resetTake() { take = { said: [], start: 0, end: 0, hits: 0 }; }
-function onSpeech() {
-  if (voicePaused) return;
-  const all = finals.slice(-24).concat(interim), fresh = heardLen() - cut;
-  const sp = fresh > 0 ? all.slice(-Math.min(fresh, all.length)) : [];
-  if (!sp.length) return;
-  $('heard').textContent = sp.slice(-5).map(t => t.n).join(' ');
-  const at = Voice.locate(words, vIdx, sp);
-  if (at !== vIdx) {
-    noteMove(vIdx, at); vIdx = at; markSaid(vIdx); take.end = elapsed; take.hits = Math.max(take.hits, vIdx);
-    $('liveState').textContent = vIdx >= words.length ? 'Done' : 'Listening';
-  }
-}
-const VOICE_ERR = {
-  network: 'Voice follow can’t reach your browser’s speech service. Check your internet, or press Space to auto-scroll.',
-  'language-not-supported': 'This browser can’t listen in that language. Pick another one in Settings.',
-  'audio-capture': 'No microphone found. Plug one in, or press Space to auto-scroll.'
-};
-function startVoice() {
-  if (!SR) { toast('Voice follow needs Chrome, Edge or Safari. Press Space to auto-scroll instead.'); return; }
-  if (!words.length) return;
-  try {
-    rec = new SR(); rec.continuous = true; rec.interimResults = true; rec.lang = S.lang === 'hinglish' ? 'hi-IN' : S.lang;
-    finals = []; interim = []; cut = 0; netFails = 0; stopGlide();
-    rec.onresult = e => {
-      netFails = 0; interim = [];
-      for (let i = e.resultIndex; i < e.results.length; i++) {
-        const t = e.results[i][0].transcript.split(/\s+/).map(Voice.token).filter(Boolean);
-        if (e.results[i].isFinal) { finals.push(...t); if (!voicePaused) take.said.push(...t.map(x => x.n)); } else interim.push(...t);
-      }
-      onSpeech();
-    };
-    rec.onerror = e => {
-      if (e.error === 'no-speech' || e.error === 'aborted') return;
-      if (e.error === 'network' && navigator.onLine !== false && ++netFails < 3) return;
-      toast(VOICE_ERR[e.error] || (inFrame ? 'Voice follow can’t use the mic in this preview. Open Prompter in its own tab.' : 'Microphone access was blocked. Allow it in your browser’s site settings.'));
-      stopVoice();
-    };
-    const mine = rec;
-    rec.onend = () => { finals.push(...interim); interim = []; setTimeout(() => { if (voiceOn && rec === mine) { try { mine.start(); } catch (e) {} } }, netFails ? 600 : 50); };
-    rec.start();
-  } catch (e) { toast('Couldn’t start the microphone'); rec = null; return; }
-  if (playing || cd) { if (cd) { cd.w.clearTimeout(cd.t); cd = null; $('count').innerHTML = ''; } playing = false; }
-  voiceOn = true; voicePaused = false;
-  vIdx = anchorWord(); if (pos < 4) { vIdx = 0; elapsed = 0; resetTake(); } markSaid(vIdx);
-  $('live').hidden = false; $('heard').textContent = 'start reading…';
-  $('voiceBtn').classList.add('on'); updPlay(); poke();
-}
-function stopVoice() {
-  if (!voiceOn && !rec) return;
-  voiceOn = false; voicePaused = false; target = null;
-  if (rec) { rec.onend = null; try { rec.abort(); } catch (e) {} rec = null; }
-  $('live').hidden = true; $('voiceBtn').classList.remove('on'); updPlay();
-}
-function toggleVoice() { voiceOn ? stopVoice() : startVoice(); }
-
-/* ---------- floating window (Document Picture-in-Picture) ---------- */
-async function toggleFloat() {
-  if (pipWin) { pipWin.close(); return; }
-  if (!('documentPictureInPicture' in window)) { toast('Floating needs Chrome or Edge on a computer.'); return; }
-  if (inFrame) { toast('Open Prompter in its own tab to float it over other apps.'); return; }
-  let w;
-  try { w = await documentPictureInPicture.requestWindow({ width: S.notchW, height: Math.max(150, S.notchH) }); }
-  catch (e) { toast('Couldn’t open the floating window'); return; }
-  pipWin = w;
-  const d = w.document;
-  document.querySelectorAll('style').forEach(s => d.head.append(s.cloneNode(true)));
-  d.title = 'Prompter'; d.body.className = 'pip';
-  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-  d.body.append(P); P.classList.add('in-pip');
-  d.addEventListener('keydown', onKey);
-  w.addEventListener('resize', () => keepAnchor(() => {}));
-  w.addEventListener('pagehide', () => {
-    document.body.append(P); P.classList.remove('in-pip'); pipWin = null;
-    $('floatNote').hidden = true; $('floatBtn').classList.remove('on');
-    if (open) { applyS(); kick(); }
-  }, { once: true });
-  toast('Drag the small window under your webcam');
-  $('floatNote').hidden = false; $('floatBtn').classList.add('on');
-  if (cd) { const n = parseInt($('count').textContent, 10) || 1; cd.w.clearTimeout(cd.t); cd = null; countdown(n); }
-  applyS(); kick(); poke();
-}
-$('bringBack').addEventListener('click', () => { if (pipWin) pipWin.close(); });
-
-/* ---------- HUD, idle, panel ---------- */
-let idleT;
-function poke() {
-  P.classList.remove('idle'); clearTimeout(idleT);
-  idleT = setTimeout(() => { if ((playing || (voiceOn && !voicePaused)) && $('panel').hidden) P.classList.add('idle'); }, 2600);
-}
-P.addEventListener('mousemove', poke);
-P.addEventListener('touchstart', poke, { passive: true });
-P.addEventListener('wheel', poke, { passive: true });
-scroller.addEventListener('click', () => {
-  const sel = textEl.ownerDocument.getSelection(); if (sel && String(sel)) return;
-  if (!$('panel').hidden) { $('panel').hidden = true; $('panelBtn').classList.remove('on'); return; }
-  toggle();
-});
-const ACTS = {
-  restart, toggle, back: () => nudge(-1), fwd: () => nudge(1),
-  slower: () => setSpeed(S.wpm - 5), faster: () => setSpeed(S.wpm + 5),
-  smaller: () => setFont(S.fontSize - 4), bigger: () => setFont(S.fontSize + 4),
-  mirror: () => { S.mirrorX = !S.mirrorX; applyS(); },
-  voice: toggleVoice,
-  notch: () => { if (pipWin) { toast('Bring the floating window back first'); return; } S.notch = !S.notch; if (S.notch && document.fullscreenElement) document.exitFullscreen().catch(() => {}); applyS(); },
-  float: toggleFloat,
-  panel: () => { const p = $('panel'); p.hidden = !p.hidden; $('panelBtn').classList.toggle('on', !p.hidden); poke(); },
-  close: closePrompter,
-  full: () => { if (pipWin) return; if (S.notch) { S.notch = false; applyS(); } fullscreen(P); }
-};
-$('hud').addEventListener('click', e => {
-  const b = e.target.closest('[data-act]'); if (!b) return;
-  ACTS[b.dataset.act](); if (e.detail) b.blur(); poke();
-});
-$('pRed').addEventListener('click', closePrompter);
-$('pYellow').addEventListener('click', ACTS.notch);
-$('pGreen').addEventListener('click', ACTS.full);
-
-function syncPanel() {
-  const pn = $('panel');
-  pn.querySelectorAll('input[type=range]').forEach(i => { i.value = S[i.dataset.k]; });
-  pn.querySelectorAll('input.sw').forEach(i => { i.checked = !!S[i.dataset.k]; });
-  pn.querySelectorAll('.seg').forEach(g => g.querySelectorAll('button').forEach(b => b.classList.toggle('on', String(S[g.dataset.k]) === b.dataset.v)));
-  pn.querySelector('select').value = S.lang;
-  const out = { fontSize: S.fontSize + ' px', lineHeight: S.lineHeight.toFixed(2), width: S.width + '%', wpm: S.wpm + ' words/min', guidePos: S.guidePos + '% from top', notchW: S.notchW + ' px', notchH: S.notchH + ' px' };
-  pn.querySelectorAll('[data-out]').forEach(o => { o.textContent = out[o.dataset.out]; });
-}
-const NUM = ['fontSize', 'lineHeight', 'width', 'wpm', 'guidePos', 'notchW', 'notchH', 'countdown'];
-$('panel').addEventListener('input', e => {
-  const k = e.target.dataset.k; if (!k) return;
-  S[k] = e.target.type === 'checkbox' ? e.target.checked : NUM.includes(k) ? +e.target.value : e.target.value;
-  if (k === 'lang' && voiceOn) { stopVoice(); startVoice(); }
-  applyS({ anchor: k !== 'wpm' });
-  if (k === 'wpm') { clearGoal(); stats(); }
-});
-$('panel').addEventListener('click', e => {
-  const b = e.target.closest('.seg button'); if (!b) return;
-  const k = b.parentElement.dataset.k; S[k] = NUM.includes(k) ? +b.dataset.v : b.dataset.v; applyS();
-});
-$('resetBtn').addEventListener('click', () => { const n = S.notch; Object.assign(S, DEF); S.notch = n; applyS(); toast('Settings reset'); });
-
-/* ---------- keyboard ---------- */
-function onKey(e) {
-  const t = e.target, tag = t && t.tagName, mod = e.metaKey || e.ctrlKey;
-  const typing = tag === 'TEXTAREA' || tag === 'SELECT' || (tag === 'INPUT' && !/range|checkbox/.test(t.type));
-  if (e.key === 'Escape' && !$('help').hidden) { $('help').hidden = true; return; }
-  if (e.key === 'Escape' && !$('report').hidden) { $('report').hidden = true; return; }
-  if (e.key === 'Escape' && !$('sheet').hidden) { $('sheet').hidden = true; return; }
-  if (mod && e.key === 'Enter') { e.preventDefault(); open ? toggle() : openPrompter(); return; }
-  if (!open) { if (e.key === '?' && !typing) showHelp(); return; }
-  if (typing && e.key !== 'Escape') return;
-  if (mod || e.altKey) return;
-  if (tag === 'INPUT' && t.type === 'range' && /Arrow/.test(e.key)) return;
-  const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
-  const map = {
-    ' ': toggle, ArrowUp: ACTS.faster, ArrowDown: ACTS.slower, ArrowLeft: ACTS.back, ArrowRight: ACTS.fwd,
-    Home: restart, r: restart, '=': ACTS.bigger, '+': ACTS.bigger, '-': ACTS.smaller, '_': ACTS.smaller,
-    m: ACTS.mirror, v: toggleVoice, n: ACTS.notch, p: toggleFloat, f: ACTS.full, s: ACTS.panel, '?': showHelp,
-    Escape: () => { if (!$('panel').hidden) ACTS.panel(); else if (!document.fullscreenElement) closePrompter(); }
-  };
-  const fn = map[k];
-  if (fn) { e.preventDefault(); fn(); poke(); }
-}
-document.addEventListener('keydown', onKey);
-let rT;
-window.addEventListener('resize', () => { clearTimeout(rT); rT = setTimeout(() => keepAnchor(() => {}), 60); });
-document.addEventListener('fullscreenchange', () => setTimeout(() => keepAnchor(() => {}), 60));
-
-/* ---------- boot ---------- */
-loadEditor(); syncPanel(); syncGoal();
-if (!store.get('prompter.intro', 0) && !location.hash.startsWith('#s=')) $('intro').hidden = false;
-openShared();
-if (!mobile() && store.get('prompter.nosb', false)) app.classList.add('nosb');
-new MutationObserver(() => store.set('prompter.nosb', app.classList.contains('nosb'))).observe(app, { attributes: true, attributeFilter: ['class'] });
-if (!inFrame && 'serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
-})();
-</script>
+<script src="app.js?v=7"></script>
 </body>
 </html>

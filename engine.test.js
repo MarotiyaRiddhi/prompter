@@ -1,4 +1,4 @@
-const fs=require('fs');const src=fs.readFileSync(process.argv[2]||'index.html','utf8').match(/\/\*ENGINE-START\*\/[\s\S]*\/\*ENGINE-END\*\//)[0];
+const fs=require('fs');const src=fs.readFileSync(process.argv[2]||'app.js','utf8').match(/\/\*ENGINE-START\*\/[\s\S]*\/\*ENGINE-END\*\//)[0];
 const Voice=new Function(src+';return Voice')();
 const T=s=>s.replace(/\[[^\]]*\]/g,' ').split(/\s+/).map(Voice.token).filter(Boolean);
 function run(script,spoken,at=0){const w=T(script),h=T(spoken);const log=[];for(let i=1;i<=h.length;i++){at=Voice.locate(w,at,h.slice(0,i));log.push(at)}return{at,log,n:w.length}}
