@@ -1,6 +1,6 @@
 # Prompter
 
-A teleprompter that follows your voice. It runs in the browser, with no signup or install.
+A teleprompter that keeps your place when you go off script. It follows your voice and runs in the browser, with no signup or install.
 
 **Try it:** https://marotiyariddhi.github.io/prompter/
 
@@ -39,7 +39,7 @@ A teleprompter that follows your voice. It runs in the browser, with no signup o
 
 Upload every file to a public GitHub repo, then open **Settings → Pages** and deploy from the `main` branch, `/ (root)` folder.
 
-When you change `app.js`, raise the version number in three places so visitors get the new copy: `app.js?v=7` in `index.html`, and both `v7` and `?v=7` in `sw.js`.
+When you change `app.js`, raise the version number in three places so visitors get the new copy: `app.js?v=9` in `index.html`, and both `v9` and `?v=9` in `sw.js`.
 
 ## Count visitors
 

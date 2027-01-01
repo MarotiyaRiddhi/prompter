@@ -1,7 +1,7 @@
 {
   "name": "Prompter",
   "short_name": "Prompter",
-  "description": "Paste your script, float it over your video call, and it follows your voice. Pause, go off script, repeat a line: it keeps your place. Free, no signup, no install.",
+  "description": "Add your own words, pause or skip a line, and your script waits for you, then picks up where you left off. Free, in your browser, no signup.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

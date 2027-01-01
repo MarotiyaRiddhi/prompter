@@ -7,12 +7,12 @@
 <!-- To count visitors: make a free site at goatcounter.com and put its code between the quotes, e.g. content="my-prompter" -->
 <meta name="goatcounter" content="riddhi-prompter">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Prompter: a teleprompter that follows your voice</title>
-<meta name="description" content="Paste your script, float it over your video call, and it follows your voice. Pause, go off script, repeat a line: it keeps your place. Free, no signup, no install.">
+<title>Prompter: a teleprompter that keeps your place when you go off script</title>
+<meta name="description" content="Add your own words, pause or skip a line, and your script waits for you, then picks up where you left off. Free, in your browser, no signup.">
 <link rel="canonical" href="https://marotiyariddhi.github.io/prompter/">
 <meta property="og:type" content="website"><meta property="og:url" content="https://marotiyariddhi.github.io/prompter/">
-<meta property="og:title" content="Prompter: a teleprompter that follows your voice"><meta property="og:description" content="Paste your script, float it over your video call, and it follows your voice. Pause, go off script, repeat a line: it keeps your place. Free, no signup, no install.">
-<meta property="og:image" content="https://marotiyariddhi.github.io/prompter/og.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta property="og:title" content="Prompter: a teleprompter that keeps your place when you go off script"><meta property="og:description" content="Add your own words, pause or skip a line, and your script waits for you, then picks up where you left off. Free, in your browser, no signup.">
+<meta property="og:image" content="https://marotiyariddhi.github.io/prompter/og.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="Go off script. It keeps your place.">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#1e1e20">
 <link rel="manifest" href="manifest.webmanifest">
@@ -110,7 +110,7 @@ kbd{color:var(--ink);font:500 11px var(--sf);padding:1px 5px;border-radius:4px;b
   </aside>
 
   <main id="main">
-    <h1 class="vh">Prompter, a teleprompter that follows your voice</h1>
+    <h1 class="vh">Prompter, a teleprompter that keeps your place when you go off script</h1>
     <header class="toolbar">
       <button class="icon-btn" id="sbBtn" title="Toggle sidebar" aria-label="Toggle sidebar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="15" rx="3"/><path d="M9.5 4.5v15"/></svg></button>
       <input id="title" aria-label="Script title" placeholder="Untitled script" autocomplete="off">
@@ -121,7 +121,7 @@ kbd{color:var(--ink);font:500 11px var(--sf);padding:1px 5px;border-radius:4px;b
       <button class="btn primary" id="startBtn" title="Start prompting (Ctrl/⌘ + Enter)"><svg viewBox="0 0 24 24"><path d="M7 4.5v15l12.5-7.5z" fill="currentColor"/></svg>Start</button>
     </header>
     <section id="editor">
-      <div id="intro" hidden><div><b>Paste your script. It follows your voice.</b><p>Pause, go off script or repeat a line, and it keeps your place. No signup, and your scripts are saved only in this browser.</p></div><button class="btn primary" id="introTry">Try it with your voice</button><button class="icon-btn" id="introX" aria-label="Dismiss" title="Dismiss"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button></div>
+      <div id="intro" hidden><div><b>Go off script. It keeps your place.</b><p>It follows your voice, waits while you add your own words, then picks up where you left off. No signup, and your scripts are saved only in this browser.</p></div><button class="btn primary" id="introTry">Try it with your voice</button><button class="icon-btn" id="introX" aria-label="Dismiss" title="Dismiss"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button></div>
       <textarea id="body" aria-label="Script" spellcheck="true" placeholder="Write or paste your script here…"></textarea>
       <footer class="status"><span id="stats"></span><span class="hide-s on-keys"><kbd>Ctrl/⌘</kbd> + <kbd>Enter</kbd> to start · <kbd>?</kbd> shortcuts</span></footer>
     </section>
@@ -360,6 +360,6 @@ body:has(#prompter:not([hidden]):not(.notch)) #toast{bottom:104px}
   </div>
   <div class="acts"><button class="btn primary" id="helpOk">Done</button></div></div></div>
 
-<script src="app.js?v=8"></script>
+<script src="app.js?v=9"></script>
 </body>
 </html>

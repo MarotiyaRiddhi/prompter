@@ -186,22 +186,30 @@ const saveS = () => store.set('prompter.settings', S);
 // Phones and tablets have no keyboard shortcuts and no floating window, so they get their own wording.
 const TOUCH = matchMedia('(hover: none) and (pointer: coarse)').matches;
 const PLAY = TOUCH ? 'tap Play' : 'press Space';
-const SAMPLE_KEYS = `Hi, I'm reading this from a teleprompter, and it is listening to me.
+const SAMPLE_KEYS = `Hi. This script is listening to me, and it moves as I speak.
 
-Press V, allow the microphone, and just start talking. The words dim as I say them, and the script moves at my pace.
+Press V, allow the microphone, and read this out loud.
 
-If I stop to think, it waits. If I add a few words of my own, it stays with me. [smile]
+Now stop reading and say something of your own. Tell me what you ate today. [go off script]
 
-Before a video call, press Float and drag the small window under your webcam. Anything in square brackets is a cue for me, not something to read out. [pause]
+See? It waited for me. I carry on from here, and it picks up in the same place.
+
+I can also skip a line, or say a line twice, and it finds me again.
+
+On a video call, press Float and drag the small window under your webcam.
 
 Now replace this with your own script. Look at the camera, take a breath, and go.`;
-const SAMPLE_TOUCH = `Hi, I'm reading this from a teleprompter, and it is listening to me.
+const SAMPLE_TOUCH = `Hi. This script is listening to me, and it moves as I speak.
 
-Tap the mic button, allow the microphone, and just start talking. The words dim as I say them, and the script moves at my pace.
+Tap the mic button, allow the microphone, and read this out loud.
 
-If I stop to think, it waits. If I add a few words of my own, it stays with me. [smile]
+Now stop reading and say something of your own. Tell me what you ate today. [go off script]
 
-To scroll without my voice, tap the text once. Tap it again to pause. Anything in square brackets is a cue for me, not something to read out. [pause]
+See? It waited for me. I carry on from here, and it picks up in the same place.
+
+I can also skip a line, or say a line twice, and it finds me again.
+
+To scroll without my voice, I tap the text once, and tap again to pause.
 
 Now replace this with your own script. Look at the camera, take a breath, and go.`;
 const SAMPLE = TOUCH ? SAMPLE_TOUCH : SAMPLE_KEYS;
@@ -218,8 +226,8 @@ const cleanList = v => { const seen = new Set(); return (Array.isArray(v) ? v : 
 let open = false, pipWin = null;
 const W = () => pipWin || window;
 let scripts = cleanList(store.get('prompter.scripts', null));
-// Someone who already has the untouched computer version gets the phone one.
-if (TOUCH) scripts.forEach(s => { if (s.body === SAMPLE_KEYS) s.body = SAMPLE_TOUCH; });
+// An older welcome script that nobody edited is swapped for the current one.
+scripts.forEach(s => { if (s.title === 'Welcome to Prompter' && s.body.startsWith('Hi, I\'m reading this from a teleprompter') && [517, 520].includes(s.body.length)) s.body = SAMPLE; });
 if (!scripts.length) scripts = [{ id: uid(), title: 'Welcome to Prompter', body: SAMPLE, updated: Date.now() }];
 let curId = store.get('prompter.current', scripts[0].id);
 if (!scripts.some(s => s.id === curId)) curId = scripts[0].id;
