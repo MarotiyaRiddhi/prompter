@@ -183,7 +183,10 @@ if (!store.get('prompter.lang2', 0)) { if (S.lang === 'en-US') S.lang = HOME_LAN
 const saveS = () => store.set('prompter.settings', S);
 
 /* ---------- scripts ---------- */
-const SAMPLE = `Hi, I'm reading this from a teleprompter, and it is listening to me.
+// Phones and tablets have no keyboard shortcuts and no floating window, so they get their own wording.
+const TOUCH = matchMedia('(hover: none) and (pointer: coarse)').matches;
+const PLAY = TOUCH ? 'tap Play' : 'press Space';
+const SAMPLE_KEYS = `Hi, I'm reading this from a teleprompter, and it is listening to me.
 
 Press V, allow the microphone, and just start talking. The words dim as I say them, and the script moves at my pace.
 
@@ -192,6 +195,16 @@ If I stop to think, it waits. If I add a few words of my own, it stays with me. 
 Before a video call, press Float and drag the small window under your webcam. Anything in square brackets is a cue for me, not something to read out. [pause]
 
 Now replace this with your own script. Look at the camera, take a breath, and go.`;
+const SAMPLE_TOUCH = `Hi, I'm reading this from a teleprompter, and it is listening to me.
+
+Tap the mic button, allow the microphone, and just start talking. The words dim as I say them, and the script moves at my pace.
+
+If I stop to think, it waits. If I add a few words of my own, it stays with me. [smile]
+
+To scroll without my voice, tap the text once. Tap it again to pause. Anything in square brackets is a cue for me, not something to read out. [pause]
+
+Now replace this with your own script. Look at the camera, take a breath, and go.`;
+const SAMPLE = TOUCH ? SAMPLE_TOUCH : SAMPLE_KEYS;
 
 const MAX_BODY = 1000000;
 const num = (v, d = 0) => Number.isFinite(v) ? v : d;
@@ -205,6 +218,8 @@ const cleanList = v => { const seen = new Set(); return (Array.isArray(v) ? v : 
 let open = false, pipWin = null;
 const W = () => pipWin || window;
 let scripts = cleanList(store.get('prompter.scripts', null));
+// Someone who already has the untouched computer version gets the phone one.
+if (TOUCH) scripts.forEach(s => { if (s.body === SAMPLE_KEYS) s.body = SAMPLE_TOUCH; });
 if (!scripts.length) scripts = [{ id: uid(), title: 'Welcome to Prompter', body: SAMPLE, updated: Date.now() }];
 let curId = store.get('prompter.current', scripts[0].id);
 if (!scripts.some(s => s.id === curId)) curId = scripts[0].id;
@@ -316,7 +331,7 @@ async function openShared() {
 }
 window.addEventListener('hashchange', openShared);
 $('copyBtn').addEventListener('click', async () => {
-  try { await navigator.clipboard.writeText(bodyEl.value); toast('Script copied'); } catch (e) { bodyEl.select(); toast('Press Ctrl/⌘ + C to copy'); }
+  try { await navigator.clipboard.writeText(bodyEl.value); toast('Script copied'); } catch (e) { bodyEl.select(); toast(TOUCH ? 'Tap the selected text, then Copy' : 'Press Ctrl/⌘ + C to copy'); }
 });
 $('delBtn').addEventListener('click', () => ask(`Delete “${cur().title || 'Untitled script'}”?`, 'You can undo this for a few seconds.', () => {
   if (open) closePrompter();
@@ -378,12 +393,8 @@ async function fullscreen(el) {
     else await (el || document.documentElement).requestFullscreen();
   } catch (e) { toast('Full screen isn’t allowed here'); }
 }
-document.querySelectorAll('[data-light]').forEach(b => b.addEventListener('click', () => {
-  const k = b.dataset.light;
-  if (k === 'red') { if (open) closePrompter(); else toast('Nothing to close: the prompter isn’t open'); }
-  if (k === 'yellow') toggleSidebar();
-  if (k === 'green') fullscreen();
-}));
+$('copyS').addEventListener('click', () => $('copyBtn').click());
+$('delS').addEventListener('click', () => { app.classList.remove('sbopen'); $('delBtn').click(); });
 
 /* ---------- toast & sheets ---------- */
 let toastT;
@@ -727,12 +738,12 @@ function onSpeech() {
   }
 }
 const VOICE_ERR = {
-  network: 'Voice follow can’t reach your browser’s speech service. Check your internet, or press Space to auto-scroll.',
+  network: 'Voice follow can’t reach your browser’s speech service. Check your internet, or ' + PLAY + ' to auto-scroll.',
   'language-not-supported': 'This browser can’t listen in that language. Pick another one in Settings.',
-  'audio-capture': 'No microphone found. Plug one in, or press Space to auto-scroll.'
+  'audio-capture': TOUCH ? 'No microphone found. Tap Play to auto-scroll.' : 'No microphone found. Plug one in, or press Space to auto-scroll.'
 };
 function startVoice() {
-  if (!SR) { toast('Voice follow needs Chrome, Edge or Safari. Press Space to auto-scroll instead.'); return; }
+  if (!SR) { toast(TOUCH ? 'Voice follow doesn’t work in this browser. Open the page in Chrome or Safari, or tap Play to auto-scroll.' : 'Voice follow needs Chrome, Edge or Safari. Press Space to auto-scroll instead.'); return; }
   if (!words.length) { toast('There are no words to follow in this script'); return; }
   try {
     rec = new SR(); rec.continuous = true; rec.interimResults = true; rec.lang = S.lang === 'hinglish' ? 'hi-IN' : S.lang;
@@ -758,7 +769,7 @@ function startVoice() {
       if (rec !== mine) return;
       finals.push(...interim); interim = [];
       deaths = !heard && performance.now() - began < 1500 ? deaths + 1 : 0;
-      if (deaths >= 6) { toast('Voice follow keeps stopping. Close other tabs that use the microphone, or press Space to auto-scroll.'); stopVoice(); return; }
+      if (deaths >= 6) { toast('Voice follow keeps stopping. Close other tabs that use the microphone, or ' + PLAY + ' to auto-scroll.'); stopVoice(); return; }
       setTimeout(() => { if (voiceOn && rec === mine) { heard = false; began = performance.now(); try { mine.start(); } catch (e) {} } }, netFails ? 600 : 50 + deaths * 250);
     };
     rec.start();
@@ -835,9 +846,9 @@ $('hud').addEventListener('click', e => {
   const b = e.target.closest('[data-act]'); if (!b) return;
   ACTS[b.dataset.act](); if (e.detail) b.blur(); poke();
 });
-$('pRed').addEventListener('click', closePrompter);
-$('pYellow').addEventListener('click', ACTS.notch);
-$('pGreen').addEventListener('click', ACTS.full);
+$('pClose').addEventListener('click', closePrompter);
+$('pFull').addEventListener('click', ACTS.full);
+document.addEventListener('fullscreenchange', () => { $('pFull').lastElementChild.textContent = document.fullscreenElement ? 'Exit full screen' : 'Full screen'; });
 
 function syncPanel() {
   const pn = $('panel');
@@ -860,6 +871,7 @@ $('panel').addEventListener('click', e => {
   const b = e.target.closest('.seg button'); if (!b) return;
   const k = b.parentElement.dataset.k; S[k] = NUM.includes(k) ? +b.dataset.v : b.dataset.v; applyS();
 });
+$('panelDone').addEventListener('click', () => ACTS.panel());
 $('resetBtn').addEventListener('click', () => { const n = S.notch; Object.assign(S, DEF); S.notch = n; applyS(); toast('Settings reset'); });
 
 /* ---------- keyboard ---------- */

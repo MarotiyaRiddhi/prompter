@@ -24,6 +24,9 @@
 :root[data-theme=light]{color-scheme:light;--bg:#fff;--sb:rgba(238,236,244,.66);--ink:#1d1d1f;--ink2:#6e6e73;--ink3:#aeaeb2;--line:rgba(0,0,0,.09);--fill:rgba(0,0,0,.05);--fill2:rgba(0,0,0,.09);--accent:#007aff;--sheet:#fff}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
+/* .on-touch: phones and tablets. .on-keys: computers, including touch-screen laptops. */
+.on-touch{display:none!important}
+@media (hover:none) and (pointer:coarse){.on-touch{display:revert!important}.on-keys{display:none!important}}
 html,body{height:100%}
 body{margin:0;overflow:hidden;font:13px/1.4 var(--sf);color:var(--ink);-webkit-font-smoothing:antialiased;background:radial-gradient(55% 75% at 0% 0%,#3d63dd 0,transparent 62%),radial-gradient(50% 70% at 0% 100%,#d6336c 0,transparent 62%),radial-gradient(70% 60% at 25% 55%,#7048e8 0,transparent 72%),#1b1236}
 body.pip{background:#000}
@@ -40,11 +43,7 @@ button{cursor:pointer}
 #app.nosb{grid-template-columns:0 minmax(0,1fr)}
 #app:not(.ready){visibility:hidden;animation:appear 0s 4s forwards}@keyframes appear{to{visibility:visible}}
 #sidebar{display:flex;flex-direction:column;overflow:hidden;background:var(--sb);-webkit-backdrop-filter:blur(40px) saturate(180%);backdrop-filter:blur(40px) saturate(180%);border-right:.5px solid var(--line)}
-.lights{display:flex;gap:8px;align-items:center;height:52px;padding:0 18px;flex:none}
-.light{width:12px;height:12px;border-radius:50%;border:0;padding:0;display:grid;place-items:center;font:700 9px/1 var(--sf);color:transparent;box-shadow:inset 0 0 0 .5px rgba(0,0,0,.2)}
-.light.red{background:#ff5f57}.light.yellow{background:#febc2e}.light.green{background:#28c840}
-.lights:hover .light{color:rgba(0,0,0,.55)}
-.sb-head{display:flex;align-items:center;justify-content:space-between;padding:0 12px 6px 18px;font-weight:600;font-size:11px;color:var(--ink2)}
+.sb-head{display:flex;align-items:center;justify-content:space-between;height:52px;flex:none;padding:0 12px 0 18px;font-weight:650;font-size:15px;color:var(--ink)}
 .icon-btn{width:30px;height:30px;border-radius:7px;border:0;background:transparent;display:grid;place-items:center;color:var(--ink2)}
 .icon-btn:hover{background:var(--fill);color:var(--ink)}
 .icon-btn svg{width:18px;height:18px}
@@ -62,14 +61,13 @@ button{cursor:pointer}
 #list .sel button{background:var(--solid);color:#fff}
 #list .sel small,#list .sel small time{color:rgba(255,255,255,.94);opacity:1}
 #list .empty{color:var(--ink2);padding:12px 10px}
+.only-s{display:none!important}
 .sb-foot{display:flex;gap:6px;padding:10px 12px 14px;border-top:.5px solid var(--line)}
 .ghost{flex:1;height:30px;border-radius:7px;border:0;background:var(--fill);display:flex;align-items:center;justify-content:center;gap:6px;font-size:12px;font-weight:500;cursor:pointer}
 .ghost:hover{background:var(--fill2)}
 
 #main{display:flex;flex-direction:column;background:var(--bg);min-height:0}
 .toolbar{height:52px;flex:none;display:flex;align-items:center;gap:8px;padding:0 14px 0 10px;border-bottom:.5px solid var(--line)}
-.toolbar .lights{padding:0 8px;height:auto;display:none}
-#app.nosb .toolbar .lights{display:flex}
 #title{flex:1;height:32px;border:0;background:transparent;font-size:15px;font-weight:650;outline:none;padding:0 6px;border-radius:6px}
 #title:focus{background:var(--fill)}
 .btn{height:30px;padding:0 12px;border-radius:7px;border:0;background:var(--fill);font-size:13px;font-weight:500;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
@@ -90,6 +88,7 @@ kbd{color:var(--ink);font:500 11px var(--sf);padding:1px 5px;border-radius:4px;b
   #sidebar{position:fixed;inset:0 auto 0 0;width:min(300px,86vw);z-index:20;transform:translateX(-105%);transition:transform .25s ease;background:color-mix(in srgb,var(--bg) 70%,transparent)}
   #app.sbopen #sidebar{transform:none;box-shadow:0 0 60px rgba(0,0,0,.5)}
   .toolbar .hide-s,.status .hide-s{display:none}
+  .only-s{display:flex!important;padding-bottom:0!important}.only-s+.sb-foot{border-top:0;padding-top:6px}.ghost{height:38px}
   #body{padding:22px 18px 40px}
   #intro{flex-wrap:wrap}#intro div{flex:1 0 100%}
 }
@@ -98,14 +97,10 @@ kbd{color:var(--ink);font:500 11px var(--sf);padding:1px 5px;border-radius:4px;b
 <noscript><p style="padding:24px;background:#fff;color:#111">Prompter needs JavaScript. Turn it on for this site and reload.</p></noscript>
 <div id="app">
   <aside id="sidebar" aria-label="Scripts">
-    <div class="lights">
-      <button class="light red" data-light="red" title="Close prompter" aria-label="Close prompter">×</button>
-      <button class="light yellow" data-light="yellow" title="Hide sidebar" aria-label="Hide sidebar">−</button>
-      <button class="light green" data-light="green" title="Full screen" aria-label="Full screen">+</button>
-    </div>
     <div class="sb-head"><span>Scripts</span><button class="icon-btn" id="newBtn" title="New script" aria-label="New script"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button></div>
     <div class="search"><input id="search" type="search" placeholder="Search" aria-label="Search scripts"></div>
     <ul id="list"></ul>
+    <div class="sb-foot only-s"><button class="ghost" id="copyS">Copy script</button><button class="ghost" id="delS">Delete script</button></div>
     <div class="sb-foot">
       <label class="ghost" title="Import a .txt file or a backup">Import<input type="file" id="importFile" class="vh" accept=".txt,.md,.json,text/plain" aria-label="Import a .txt file or a backup"></label>
       <button class="ghost" id="exportBtn" title="Download this script as .txt">Export</button>
@@ -117,11 +112,6 @@ kbd{color:var(--ink);font:500 11px var(--sf);padding:1px 5px;border-radius:4px;b
   <main id="main">
     <h1 class="vh">Prompter, a teleprompter that follows your voice</h1>
     <header class="toolbar">
-      <div class="lights">
-        <button class="light red" data-light="red" aria-label="Close prompter">×</button>
-        <button class="light yellow" data-light="yellow" aria-label="Show sidebar">−</button>
-        <button class="light green" data-light="green" aria-label="Full screen">+</button>
-      </div>
       <button class="icon-btn" id="sbBtn" title="Toggle sidebar" aria-label="Toggle sidebar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="15" rx="3"/><path d="M9.5 4.5v15"/></svg></button>
       <input id="title" aria-label="Script title" placeholder="Untitled script" autocomplete="off">
       <button class="btn" id="shareBtn" title="Copy a link that opens this script on another device">Share</button>
@@ -133,7 +123,7 @@ kbd{color:var(--ink);font:500 11px var(--sf);padding:1px 5px;border-radius:4px;b
     <section id="editor">
       <div id="intro" hidden><div><b>Paste your script. It follows your voice.</b><p>Pause, go off script or repeat a line, and it keeps your place. No signup, and your scripts are saved only in this browser.</p></div><button class="btn primary" id="introTry">Try it with your voice</button><button class="icon-btn" id="introX" aria-label="Dismiss" title="Dismiss"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button></div>
       <textarea id="body" aria-label="Script" spellcheck="true" placeholder="Write or paste your script here…"></textarea>
-      <footer class="status"><span id="stats"></span><span class="hide-s"><kbd>Ctrl/⌘</kbd> + <kbd>Enter</kbd> to start · <kbd>?</kbd> shortcuts</span></footer>
+      <footer class="status"><span id="stats"></span><span class="hide-s on-keys"><kbd>Ctrl/⌘</kbd> + <kbd>Enter</kbd> to start · <kbd>?</kbd> shortcuts</span></footer>
     </section>
   </main>
 </div>
@@ -177,9 +167,11 @@ kbd{color:var(--ink);font:500 11px var(--sf);padding:1px 5px;border-radius:4px;b
 #count{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;font:700 min(34vh,200px)/1 var(--sf)}
 #count span{animation:pop 1s ease both;text-shadow:0 0 60px rgba(10,132,255,.5)}
 @keyframes pop{0%{transform:scale(.6);opacity:0}25%{transform:scale(1);opacity:1}85%{opacity:1}100%{transform:scale(1.15);opacity:0}}
-#hint{position:absolute;left:50%;top:calc(var(--gy) - var(--lhpx) * .5 - 32px);transform:translateX(-50%);font:500 13px var(--sf);color:var(--pdim);pointer-events:none;white-space:nowrap}
+#hint{position:absolute;left:50%;top:calc(var(--gy) - var(--lhpx) * .5 - 32px);transform:translateX(-50%);font:500 13px var(--sf);color:color-mix(in srgb,var(--pink) 72%,var(--pbg));pointer-events:none;white-space:nowrap}
 #hint kbd{background:color-mix(in srgb,var(--pink) 14%,transparent);color:var(--pink)}
-.plights{position:absolute;top:16px;left:18px;z-index:3;transition:opacity .3s;height:auto;padding:0}
+.ptop{position:absolute;top:14px;left:14px;z-index:3;display:flex;gap:8px;transition:opacity .3s}
+.ptop button{height:36px;padding:0 14px 0 10px;border:.5px solid rgba(255,255,255,.13);border-radius:10px;display:flex;align-items:center;gap:6px;background:rgba(28,28,30,.74);color:#f5f5f7;font:500 13px var(--sf)}
+.ptop button:hover{background:rgba(60,60,64,.9)}.ptop svg{width:17px;height:17px}
 #live{position:absolute;top:14px;right:16px;z-index:3;display:flex;align-items:center;gap:8px;max-width:min(420px,70%);padding:6px 12px 6px 10px;border-radius:999px;background:rgba(30,30,32,.75);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);color:#f5f5f7;font:500 12px var(--sf);border:.5px solid rgba(255,255,255,.12)}
 #live i{width:8px;height:8px;border-radius:50%;background:#ff453a;flex:none;animation:pulse 1.4s ease-in-out infinite}
 #live.paused i{background:#8e8e93;animation:none}
@@ -203,14 +195,14 @@ kbd{color:var(--ink);font:500 11px var(--sf);padding:1px 5px;border-radius:4px;b
 .meta{display:flex;flex-direction:column;padding:0 8px;min-width:76px;font-variant-numeric:tabular-nums;line-height:1.15}
 .meta b{font-size:14px;font-weight:600}
 .meta small{font-size:11px;color:#98989f}
-#prompter.idle #hud,#prompter.idle .plights{opacity:0;pointer-events:none}
+#prompter.idle #hud,#prompter.idle .ptop{opacity:0;pointer-events:none}
 #prompter.idle #hud{transform:translate(-50%,10px)}
 #prompter.idle,#prompter.idle #scroller{cursor:none}
 #prompter.compact .x{display:none}
 #prompter.compact #hud{bottom:10px;padding:4px;border-radius:14px}
 #prompter.compact .hb{width:32px;height:32px}
 #prompter.compact .hb.play{width:38px;height:38px}
-#prompter.compact .plights,#prompter.in-pip .plights{display:none}
+#prompter.compact .ptop,#prompter.in-pip .ptop{display:none}
 #prompter.compact #count{font-size:min(60vh,110px)}
 #prompter.compact .tri{transform:scale(.7)}
 #prompter.compact #live{top:8px;right:8px}
@@ -243,7 +235,10 @@ kbd{color:var(--ink);font:500 11px var(--sf);padding:1px 5px;border-radius:4px;b
 #panel select{background:rgba(255,255,255,.1);border:0;border-radius:7px;height:28px;padding:0 8px;color:#f5f5f7}
 #panel select option{color:#000}
 .reset{width:100%;margin-top:10px;height:32px;border:0;border-radius:8px;background:rgba(255,255,255,.1);font-weight:500}
+.pdone{display:none}
 #prompter.compact #panel{inset:8px;width:auto;max-height:none}
+/* On small screens Settings covers its own button, so it needs a way out. */
+#prompter.compact:not(.notch) .pdone{display:flex;justify-content:flex-end;position:sticky;top:-6px;z-index:1;margin:-6px -14px 0;padding:10px 14px 4px;background:#202023}.pdone .reset{width:auto;margin:0;padding:0 18px;height:40px}
 #prompter.notch #panel{top:calc(100% + 72px);bottom:auto;right:50%;transform:translateX(50%);max-height:calc(100vh - var(--nh) - 90px)}
 </style>
 
@@ -253,13 +248,12 @@ kbd{color:var(--ink);font:500 11px var(--sf);padding:1px 5px;border-radius:4px;b
     <div class="guide"><span class="tri l"></span><span class="tri r"></span></div>
     <div class="fade top"></div><div class="fade bot"></div>
     <div class="progress"><i id="prog"></i></div>
-    <div id="hint"><kbd>Space</kbd> to scroll · <kbd>V</kbd> to follow your voice</div>
+    <div id="hint"><span class="on-keys"><kbd>Space</kbd> to scroll · <kbd>V</kbd> to follow your voice</span><span class="on-touch">Tap the text to scroll, or the mic to follow your voice</span></div>
     <div id="count"></div>
   </div>
-  <div class="lights plights">
-    <button class="light red" id="pRed" title="Close (Esc)" aria-label="Close prompter">×</button>
-    <button class="light yellow" id="pYellow" title="Notch mode (N)" aria-label="Notch mode">−</button>
-    <button class="light green" id="pGreen" title="Full screen (F)" aria-label="Full screen">+</button>
+  <div class="ptop">
+    <button id="pClose" title="Close (Esc)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>Close</button>
+    <button id="pFull" title="Full screen (F)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/></svg><span>Full screen</span></button>
   </div>
   <div id="live" hidden><i></i><b id="liveState">Listening</b><span id="heard"></span></div>
   <div id="hud" role="toolbar" aria-label="Prompter controls">
@@ -285,6 +279,7 @@ kbd{color:var(--ink);font:500 11px var(--sf);padding:1px 5px;border-radius:4px;b
   </div>
 
   <div id="panel" hidden>
+    <div class="pdone"><button class="reset" id="panelDone">Done</button></div>
     <h2>Text</h2>
     <div class="row"><label>Size<small data-out="fontSize"></small></label><input type="range" data-k="fontSize" aria-label="Text size" min="20" max="140" step="2"></div>
     <div class="row"><label>Line spacing<small data-out="lineHeight"></small></label><input type="range" data-k="lineHeight" aria-label="Line spacing" min="1" max="2" step="0.05"></div>
@@ -306,8 +301,9 @@ kbd{color:var(--ink);font:500 11px var(--sf);padding:1px 5px;border-radius:4px;b
     <div class="row"><span>Language</span><select data-k="lang" aria-label="Voice language"><option value="en-US">English (US)</option><option value="en-IN">English (India)</option><option value="en-GB">English (UK)</option><option value="es-ES">Spanish</option><option value="fr-FR">French</option><option value="de-DE">German</option><option value="hi-IN">Hindi (beta)</option><option value="hinglish">Hinglish (beta)</option></select></div>
     <div class="row"><span>Dim words already said</span><input class="sw" type="checkbox" data-k="said" aria-label="Dim words already said"></div>
     <p class="tip">Your browser turns speech into text, and may use its maker’s online service to do it. Prompter itself never receives your audio or scripts.</p>
-    <h2>Notch &amp; floating window</h2>
-    <p class="tip">Float stays on top of other apps; drag it under your webcam. Notch stays inside this tab. If you share your whole screen, others may see either one, so share a single window or tab.</p>
+    <h2><span class="on-keys">Notch &amp; floating window</span><span class="on-touch">Notch</span></h2>
+    <p class="tip on-touch">Notch shows the script in a small strip at the top of this page.</p>
+    <p class="tip on-keys">Float stays on top of other apps; drag it under your webcam. Notch stays inside this tab. If you share your whole screen, others may see either one, so share a single window or tab.</p>
     <div class="row"><label>Notch width<small data-out="notchW"></small></label><input type="range" data-k="notchW" aria-label="Notch width" min="360" max="1000" step="10"></div>
     <div class="row"><label>Notch height<small data-out="notchH"></small></label><input type="range" data-k="notchH" aria-label="Notch height" min="110" max="420" step="10"></div>
     <div class="row" id="countRow" hidden><span>Send anonymous usage counts</span><input class="sw" type="checkbox" id="countSw" aria-label="Send anonymous usage counts"></div>
@@ -364,6 +360,6 @@ body:has(#prompter:not([hidden]):not(.notch)) #toast{bottom:104px}
   </div>
   <div class="acts"><button class="btn primary" id="helpOk">Done</button></div></div></div>
 
-<script src="app.js?v=7"></script>
+<script src="app.js?v=8"></script>
 </body>
 </html>
