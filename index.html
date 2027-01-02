@@ -34,6 +34,8 @@ button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media (max-height:480px){#prompter:not(.compact):not(.notch):not(.in-pip) #hint{left:auto;right:16px;top:24px;transform:none}}
+@media (max-width:350px){#prompter.compact:not(.in-pip) .hb{width:27px}#prompter.compact:not(.in-pip) #hud{padding-left:4px;padding-right:4px}}
 </style>
 </head>
 <body>
