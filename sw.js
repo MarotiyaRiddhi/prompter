@@ -1,6 +1,6 @@
 // Prompter service worker: network first, falls back to the saved copy so the app works offline.
-const CACHE = 'prompter-v13';
-const ASSETS = ['./', './app.js?v=13', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png', './privacy.html'];
+const CACHE = 'prompter-v14';
+const ASSETS = ['./', './app.js?v=14', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png', './privacy.html'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));

@@ -123,7 +123,8 @@ const Voice = (() => {
     const lo = Math.max(0, at - BACK), hi = Math.min(words.length, at + AHEAD), m = hi - lo;
     const { row, hits, end } = align(words, lo, hi, t);
     const hold = at > lo ? row[at - lo] : 0; // how well "stay here" explains what was heard
-    let best = at, bestV = -Infinity;
+    let best = at, bestV = -Infinity, near = 0; // near: how well the words fit right around here
+    for (let j = Math.max(1, at - lo - 6); j <= Math.min(m, at - lo + 6); j++) near = Math.max(near, row[j]);
     for (let j = 1; j <= m; j++) {
       const d = lo + j - at;
       if (!end[j] || d === 0 && !seek) continue;
@@ -136,6 +137,7 @@ const Voice = (() => {
       if (!mark && d > 6 && hits[j] < 3 || d > 15 && hits[j] < 4) continue;
       if (d < 0 && (hits[j] < 4 || row[j] < hold + 1)) continue;
       if (!mark && d > 2 && row[j] < hold + .3) continue;
+      if (!mark && d > 6 && row[j] < near + .8) continue; // a repeated line further on is no reason to leave
       const v = row[j] - Math.abs(d) * (d < 0 ? .04 : .02);
       if (v > bestV) { bestV = v; best = lo + j; }
     }
@@ -714,7 +716,7 @@ function pause() {
 }
 function toggle() { (playing || cd || (voiceOn && !voicePaused)) ? pause() : play(); }
 function restart() {
-  endHold();
+  endHold(); $('panel').hidden = true; $('panelBtn').classList.remove('on');
   const listening = voiceOn && !voicePaused; // starting over shouldn't switch the voice off
   const was = pos > lhPx() * 2 ? { pos, v: vIdx, elapsed, take, n: words.length } : null;
   pause(); target = null; pos = 0; scroller.scrollTop = 0; lastSet = 0; dragFrom = null; elapsed = 0; vIdx = 0; forgetHeard(); movedAt = heardLen(); seek = false; resetTake(); markSaid(0); updMeta(true); $('hint').hidden = listening;
@@ -809,12 +811,13 @@ function onSpeech() {
   const all = finals.slice(-24).concat(interim), fresh = heardLen() - cut;
   const sp = fresh > 0 ? all.slice(-Math.min(fresh, all.length)) : [];
   if (!sp.length) return;
-  let at = Voice.locate(words, vIdx, sp, seek);
+  let at = Voice.locate(words, vIdx, sp, seek); const from = vIdx;
   if (at === vIdx && heardLen() - movedAt >= 5) at = Voice.search(words, vIdx, sp);
   if (at !== vIdx || seek && sp.length >= 2 && Voice.sim(sp[sp.length - 1], words[Math.max(0, at - 1)]) > .8) movedAt = heardLen();
   if (at !== vIdx) {
     noteMove(vIdx, at); vIdx = at; seek = false; markSaid(vIdx); take.end = elapsed; take.hits = Math.max(take.hits, vIdx);
     if (vIdx >= words.length) count('finished-with-voice');
+    if (Math.abs(at - from) > 18 && from > 5 && from < words.length) { const n = words.length; toast('Jumped to match your words', 'Go back', () => { if (voiceOn && n === words.length) continueFrom(from, true); }); }
   }
   showLive(sp.slice(-5).map(t => t.n).join(' '));
 }
@@ -970,6 +973,7 @@ $('micNo').addEventListener('click', () => endCheck());
 $('micX').addEventListener('click', () => { endCheck(); closePrompter(); });
 $('micLang').addEventListener('change', e => { S.lang = e.target.value; saveS(); syncPanel(); listen(); });
 if (!SR) { // no speech recognition here, so don't offer it
+  $('voiceBtn').hidden = true; $('hint').querySelectorAll('span').forEach((s, i) => { s.innerHTML = i ? 'Tap the text to scroll' : '<kbd>Space</kbd> to scroll'; });
   $('voiceStart').hidden = true; $('startBtn').classList.add('primary'); $('startBtn').lastChild.textContent = 'Start';
   $('introTry').hidden = true; $('intro').querySelector('p').textContent = 'This browser can’t follow your voice, so the text will scroll at a steady pace. To follow your voice, open Prompter in Chrome, Edge or Safari.';
   $('intro').querySelector('b').textContent = 'Your script, at a steady pace.';
@@ -1049,6 +1053,7 @@ $('hud').addEventListener('click', e => {
 $('pClose').addEventListener('click', closePrompter);
 $('pFull').addEventListener('click', ACTS.full);
 $('pFloat').addEventListener('click', toggleFloat);
+$('panelTop').addEventListener('click', restart);
 document.addEventListener('fullscreenchange', () => { $('pFull').lastElementChild.textContent = document.fullscreenElement ? 'Exit full screen' : 'Full screen'; });
 
 function syncPanel() {
