@@ -99,15 +99,13 @@ const Voice = (() => {
   const landmark = (words, at, j, a, s) => s >= .95 && a.n.length >= 8 && j - at >= 3 && j - at <= 7
     && words.slice(Math.max(0, at - 12), at + 25).filter(w => sim(a, w) >= .75).length === 1;
   const need = d => d < 0 ? 2.6 : d <= 2 ? .7 : d <= 6 ? 1.5 : d <= 15 ? 2.3 : 3.1;
-  function locate(words, at, heard) {
-    const t = heard.slice(-TAIL), n = t.length; if (!n) return at;
-    const lo = Math.max(0, at - BACK), hi = Math.min(words.length, at + AHEAD), m = hi - lo;
-    let prev = new Float64Array(m + 1), best = at, bestV = -Infinity, hold = 0;
-    let pHits = new Int16Array(m + 1);
-    for (let i = 1; i <= n; i++) {
-      const row = new Float64Array(m + 1), hits = new Int16Array(m + 1), end = new Uint8Array(m + 1);
+  // Lines up the last few heard words with words[lo..hi]. Returns, for each end point, the score and how many words matched.
+  function align(words, lo, hi, t) {
+    const m = hi - lo; let prev = new Float64Array(m + 1), pHits = new Int16Array(m + 1), end;
+    for (const a of t) {
+      const row = new Float64Array(m + 1), hits = new Int16Array(m + 1); end = new Uint8Array(m + 1);
       for (let j = 1; j <= m; j++) {
-        const a = t[i - 1], b = words[lo + j - 1], s = sim(a, b);
+        const b = words[lo + j - 1], s = sim(a, b);
         let v = 0, h = 0;
         const up = prev[j] - (a.num ? .05 : .35), left = row[j - 1] - (b.num ? .05 : .35);
         if (up > v) { v = up; h = pHits[j]; }
@@ -115,25 +113,44 @@ const Voice = (() => {
         if (s > 0) { const d = prev[j - 1] + s * Math.min(a.w, b.w); if (d >= v) { v = d; h = pHits[j - 1] + 1; end[j] = 1; } }
         row[j] = v; hits[j] = h;
       }
-      if (i === n) {
-        hold = at > lo ? row[at - lo] : 0; // how well "stay here" explains what was heard
-        for (let j = 1; j <= m; j++) {
-          const d = lo + j - at;
-          if (!end[j] || d === 0) continue;
-          const mark = landmark(words, at, lo + j, t[n - 1], sim(t[n - 1], words[lo + j - 1]));
-          if (!mark && row[j] < (at === 0 && d === 1 ? .4 : need(d))) continue;
-          if (!mark && d > 6 && hits[j] < 3 || d > 15 && hits[j] < 4) continue;
-          if (d < 0 && (hits[j] < 4 || row[j] < hold + 1)) continue;
-          if (!mark && d > 2 && row[j] < hold + .3) continue;
-          const v = row[j] - Math.abs(d) * (d < 0 ? .04 : .02);
-          if (v > bestV) { bestV = v; best = lo + j; }
-        }
-      }
       prev = row; pHits = hits;
+    }
+    return { row: prev, hits: pHits, end };
+  }
+  // seek: the reader has just scrolled or tapped, so they may start anywhere near here.
+  function locate(words, at, heard, seek) {
+    const t = heard.slice(-TAIL), n = t.length; if (!n) return at;
+    const lo = Math.max(0, at - BACK), hi = Math.min(words.length, at + AHEAD), m = hi - lo;
+    const { row, hits, end } = align(words, lo, hi, t);
+    const hold = at > lo ? row[at - lo] : 0; // how well "stay here" explains what was heard
+    let best = at, bestV = -Infinity;
+    for (let j = 1; j <= m; j++) {
+      const d = lo + j - at;
+      if (!end[j] || d === 0 && !seek) continue;
+      if (seek && d >= -15 && d <= 25 && row[j] >= 1.3 && hits[j] >= 2) {
+        const v = row[j] - Math.abs(d) * .03; if (v > bestV) { bestV = v; best = lo + j; } continue;
+      }
+      if (d === 0) continue;
+      const mark = landmark(words, at, lo + j, t[n - 1], sim(t[n - 1], words[lo + j - 1]));
+      if (!mark && row[j] < (at === 0 && d === 1 ? .4 : need(d))) continue;
+      if (!mark && d > 6 && hits[j] < 3 || d > 15 && hits[j] < 4) continue;
+      if (d < 0 && (hits[j] < 4 || row[j] < hold + 1)) continue;
+      if (!mark && d > 2 && row[j] < hold + .3) continue;
+      const v = row[j] - Math.abs(d) * (d < 0 ? .04 : .02);
+      if (v > bestV) { bestV = v; best = lo + j; }
     }
     return best;
   }
-  return { token, sim, locate, norm };
+  // Lost for a while: look through the whole script, but only move for a long match that fits one place clearly best.
+  function search(words, at, heard) {
+    const t = heard.slice(-TAIL); if (t.length < 5) return at;
+    const { row, hits, end } = align(words, 0, words.length, t);
+    let b = 0; for (let j = 1; j < row.length; j++) if (end[j] && hits[j] >= 5 && row[j] > row[b]) b = j;
+    if (!b || row[b] < 3.4 || row[b] < row[at] + 1) return at;
+    for (let j = 1; j < row.length; j++) if (Math.abs(j - b) > TAIL && row[j] > row[b] - .8) return at; // could be either place
+    return b;
+  }
+  return { token, sim, locate, search, norm };
 })();
 /*ENGINE-END*/
 
@@ -188,7 +205,7 @@ const TOUCH = matchMedia('(hover: none) and (pointer: coarse)').matches;
 const PLAY = TOUCH ? 'tap Play' : 'press Space';
 const SAMPLE_KEYS = `Hi. This script is listening to me, and it moves as I speak.
 
-Press V, allow the microphone, and read this out loud.
+Press Start with voice, allow the microphone, and read this out loud.
 
 Now stop reading and say something of your own. Tell me what you ate today. [go off script]
 
@@ -201,7 +218,7 @@ On a video call, press Float and drag the small window under your webcam.
 Now replace this with your own script. Look at the camera, take a breath, and go.`;
 const SAMPLE_TOUCH = `Hi. This script is listening to me, and it moves as I speak.
 
-Tap the mic button, allow the microphone, and read this out loud.
+Tap Start with voice, allow the microphone, and read this out loud.
 
 Now stop reading and say something of your own. Tell me what you ate today. [go off script]
 
@@ -300,11 +317,12 @@ titleEl.addEventListener('keydown', e => { if (e.key === 'Enter' && !(e.metaKey 
 bodyEl.addEventListener('input', touch);
 $('newBtn').addEventListener('click', () => newScript());
 $('startBtn').addEventListener('click', openPrompter);
-if (!('documentPictureInPicture' in window) || inFrame) { $('floatStart').hidden = true; $('floatBtn').hidden = true; }
+$('voiceStart').addEventListener('click', startWithVoice);
+if (!('documentPictureInPicture' in window) || inFrame) { $('floatStart').hidden = true; $('floatBtn').hidden = true; $('pFloat').hidden = true; }
 $('floatStart').addEventListener('click', () => { if (!open) openPrompter(); if (open && !pipWin) toggleFloat(); });
 const intro = on => { $('intro').hidden = !on; if (!on) store.set('prompter.intro', 1); };
 $('introX').addEventListener('click', () => intro(false));
-$('introTry').addEventListener('click', () => { intro(false); openPrompter(); if (open) startVoice(); });
+$('introTry').addEventListener('click', () => { intro(false); startWithVoice(); });
 async function copy(text, msg) { try { await navigator.clipboard.writeText(text); toast(msg); return true; } catch (e) { toast('Your browser blocked copying'); return false; } }
 
 /* ---------- share by link: the script travels inside the link, after the #, which browsers don't send to the server ---------- */
@@ -414,7 +432,7 @@ function toast(msg, action, fn) {
   toastT = setTimeout(() => t.classList.remove('show'), action ? 8000 : Math.max(3200, msg.length * 55));
 }
 let backTo = null;
-const DIALOGS = ['sheet', 'report', 'help'];
+const DIALOGS = ['sheet', 'report', 'help', 'mic'];
 const modalOpen = () => DIALOGS.some(d => !$(d).hidden);
 // Keep Tab away from whatever is covered.
 function syncInert() { $('app').inert = modalOpen() || (open && !S.notch && !pipWin); }
@@ -494,6 +512,7 @@ const wordTop = i => { const e = wordEls[clamp(i, 0, wordEls.length - 1)]; retur
    Instead, keep moving at the reader's own pace between results, a few words past the last match at most. */
 const DELAY = .7, MAX_LEAD = 4;
 let glide = false, moves = [], far = 0;
+let dragFrom = null, dragT = 0, seek = false, movedAt = 0;
 function stopGlide() { glide = false; moves = []; far = 0; }
 function noteMove(from, to) {
   const t = performance.now() / 1000;
@@ -518,6 +537,12 @@ function glideTarget() {
   far = Math.max(far, Math.min(end ? +end.dataset.i + .99 : words.length - 1, vIdx - 1 + Math.min(MAX_LEAD, pace() * (since + DELAY))));
   return clamp(flowTop(far), 0, maxScroll());
 }
+// The reader chose a new place by scrolling, tapping or using the arrows. Carry on from word i.
+function continueFrom(i, go) {
+  forgetHeard(); dragFrom = null;
+  vIdx = clamp(i, 0, words.length); markSaid(vIdx); seek = true; movedAt = heardLen(); showLive();
+  if (go) target = clamp(wordTop(vIdx), 0, maxScroll());
+}
 function keepAnchor(fn) {
   if (!open || !wordEls.length) { fn(); layout(); return; }
   const a = anchorWord(), off = (pos + guideY()) - (wordEls[a].offsetTop + wordEls[a].offsetHeight / 2);
@@ -541,10 +566,8 @@ function applyS(opts = {}) {
     P.classList.toggle('nosaid', !S.said);
     scroller.style.transform = (S.mirrorX || S.mirrorY) ? `scale(${S.mirrorX ? -1 : 1},${S.mirrorY ? -1 : 1})` : '';
     $('spd').textContent = S.wpm;
-    $('mirBtn').classList.toggle('on', S.mirrorX || S.mirrorY);
-    $('notchBtn').classList.toggle('on', S.notch);
+    $('mirBtn').hidden = !S.mirrorX && !S.mirrorY; $('notchBtn').hidden = !S.notch || !!pipWin; // only there as a way back
     syncPanel(); syncInert();
-    $('mirBtn').setAttribute('aria-pressed', S.mirrorX || S.mirrorY); $('notchBtn').setAttribute('aria-pressed', S.notch);
   };
   if (opts.anchor === false) { run(); layout(); } else keepAnchor(run);
   saveS();
@@ -602,7 +625,14 @@ function kick() {
 }
 function step() {
   const now = performance.now(), dt = Math.min(0.1, (now - lastT) / 1000); lastT = now;
-  if (lastSet >= 0 && Math.abs(scroller.scrollTop - lastSet) > 2) { pos = scroller.scrollTop; target = null; stopGlide(); }
+  if (lastSet >= 0 && Math.abs(scroller.scrollTop - lastSet) > 2) {
+    if (voiceOn) { if (dragFrom == null) dragFrom = lastSet; dragT = now; }
+    pos = scroller.scrollTop; target = null; stopGlide();
+  }
+  if (dragFrom != null && now - dragT > 250) { // finished scrolling
+    const far = Math.abs(pos - dragFrom) > lhPx() * .75; dragFrom = null;
+    if (voiceOn && far) continueFrom(wordIndexAt(pos + guideY() - lhPx() / 2));
+  }
   const max = maxScroll();
   if (voiceOn && !voicePaused && glide) target = glideTarget();
   if (target != null) {
@@ -648,15 +678,18 @@ async function awake() {
 }
 function updPlay() {
   const on = playing || !!cd || (voiceOn && !voicePaused);
-  $('voiceBtn').setAttribute('aria-pressed', voiceOn);
+  $('voiceBtn').classList.toggle('paused', voiceOn && voicePaused);
+  $('voiceState').textContent = !voiceOn ? 'off' : voicePaused ? 'paused' : 'on';
+  $('voiceBtn').setAttribute('aria-label', 'Voice ' + $('voiceState').textContent);
   const b = $('playBtn'); b.innerHTML = svg(on ? 'pause' : 'play'); b.setAttribute('aria-label', on ? 'Pause' : 'Play');
   if (on) $('hint').hidden = true;
-  $('liveState').textContent = voicePaused ? 'Paused' : 'Listening';
+  showLive();
   $('live').classList.toggle('paused', voicePaused);
   awake();
 }
 function play() {
-  if (voiceOn) { voicePaused = false; forgetHeard(); updPlay(); poke(); return; }
+  if (voiceOn) { voicePaused = false; mic.last = performance.now(); mic.sound = 0; forgetHeard(); movedAt = heardLen(); updPlay(); poke(); return; }
+  if (mic.stopped) { mic.stopped = ''; $('live').hidden = true; }
   if (playing || cd) return;
   target = null; count('start-scroll');
   if (pos >= maxScroll() - 1) { pos = 0; scroller.scrollTop = 0; }
@@ -682,12 +715,21 @@ function pause() {
 function toggle() { (playing || cd || (voiceOn && !voicePaused)) ? pause() : play(); }
 function restart() {
   endHold();
-  pause(); target = null; pos = 0; scroller.scrollTop = 0; elapsed = 0; vIdx = 0; forgetHeard(); resetTake(); markSaid(0); updMeta(true); $('hint').hidden = false;
+  const listening = voiceOn && !voicePaused; // starting over shouldn't switch the voice off
+  const was = pos > lhPx() * 2 ? { pos, v: vIdx, elapsed, take, n: words.length } : null;
+  pause(); target = null; pos = 0; scroller.scrollTop = 0; lastSet = 0; dragFrom = null; elapsed = 0; vIdx = 0; forgetHeard(); movedAt = heardLen(); seek = false; resetTake(); markSaid(0); updMeta(true); $('hint').hidden = listening;
+  if (listening) { voicePaused = false; updPlay(); }
+  if (was) toast('Back to the start', 'Undo', () => { // one wrong press shouldn't cost the place in a speech
+    if (!open || was.n !== words.length) return;
+    pos = clamp(was.pos, 0, maxScroll()); scroller.scrollTop = pos; lastSet = scroller.scrollTop; target = null; elapsed = was.elapsed; take = was.take;
+    if (voiceOn) { continueFrom(was.v); target = null; }
+    updMeta(true); poke();
+  });
 }
 function nudge(dir) {
   const base = target != null ? target : pos;
   target = clamp(base + dir * lhPx() * 2, 0, maxScroll());
-  if (voiceOn) { forgetHeard(); const t = target; vIdx = clamp(wordIndexAt(t + guideY()), 0, words.length); markSaid(vIdx); target = t; }
+  if (voiceOn) { const t = target; continueFrom(wordIndexAt(t + guideY() - lhPx() / 2)); target = t; }
 }
 function wordIndexAt(y) { let i = 0; while (i < wordEls.length && wordEls[i].offsetTop + wordEls[i].offsetHeight / 2 < y) i++; return i; }
 function setSpeed(v) { S.wpm = clamp(Math.round(v / 5) * 5, 40, 260); clearGoal(); applyS({ anchor: false }); updMeta(true); stats(); }
@@ -733,17 +775,48 @@ const heardLen = () => finals.length + interim.length;
 const forgetHeard = () => { cut = heardLen(); stopGlide(); };
 let take = null;
 function resetTake() { take = { said: [], start: 0, end: 0, hits: 0 }; }
+// "Waiting" covers both going off script and being lost, and always says how to carry on.
+const LOST_AFTER = 8;
+const lost = () => voiceOn && !voicePaused && vIdx < words.length && heardLen() - movedAt >= LOST_AFTER;
+// What the browser's recogniser is really doing, so "Voice on" never hides a mic that isn't working.
+const mic = { ready: false, words: false, last: 0, sound: 0, event: 0, stopped: '' };
+let lastWords = '';
+function micTrouble() {
+  if (!voiceOn || voicePaused || vIdx >= words.length) return null;
+  const now = performance.now();
+  if (navigator.onLine === false && netFails) return ['No internet', 'voice will resume when it’s back'];
+  if (netFails) return ['Reconnecting', 'the speech service isn’t answering'];
+  if (!mic.ready) return ['Starting', 'wait for “Listening”'];
+  if (mic.sound && now - Math.max(mic.sound, mic.last) > 6000) return ['Can’t catch words', 'speak a little louder'];
+  if (!mic.words && now - mic.last > 10000) return ['Listening', 'no words heard yet. Check your mic'];
+  return null;
+}
+function showLive(heard) {
+  if (heard != null) lastWords = heard;
+  const l = lost(), bad = mic.stopped ? ['Voice stopped', mic.stopped] : micTrouble(); $('live').classList.toggle('lost', l || !!bad);
+  const say = bad ? bad[0] : voicePaused ? 'Paused' : vIdx >= words.length ? 'Done' : l ? 'Waiting' : 'Listening', more = bad ? bad[1] : l ? (TOUCH ? 'Tap' : 'Click') + ' a line to continue there' : lastWords;
+  if ($('liveState').textContent !== say) $('liveState').textContent = say;
+  if ($('heard').textContent !== more) $('heard').textContent = more;
+}
+setInterval(() => {
+  if (!voiceOn) return;
+  showLive();
+  // Browsers sometimes stop listening without saying so. After a minute of nothing at all, start afresh.
+  if (rec && performance.now() - mic.event > 60000) { mic.event = performance.now(); try { rec.abort(); } catch (e) {} }
+}, 1000);
 function onSpeech() {
-  if (voicePaused) return;
+  if (voicePaused || dragFrom != null) return;
   const all = finals.slice(-24).concat(interim), fresh = heardLen() - cut;
   const sp = fresh > 0 ? all.slice(-Math.min(fresh, all.length)) : [];
   if (!sp.length) return;
-  $('heard').textContent = sp.slice(-5).map(t => t.n).join(' ');
-  const at = Voice.locate(words, vIdx, sp);
+  let at = Voice.locate(words, vIdx, sp, seek);
+  if (at === vIdx && heardLen() - movedAt >= 5) at = Voice.search(words, vIdx, sp);
+  if (at !== vIdx || seek && sp.length >= 2 && Voice.sim(sp[sp.length - 1], words[Math.max(0, at - 1)]) > .8) movedAt = heardLen();
   if (at !== vIdx) {
-    noteMove(vIdx, at); vIdx = at; markSaid(vIdx); take.end = elapsed; take.hits = Math.max(take.hits, vIdx);
-    $('liveState').textContent = vIdx >= words.length ? 'Done' : 'Listening'; if (vIdx >= words.length) count('finished-with-voice');
+    noteMove(vIdx, at); vIdx = at; seek = false; markSaid(vIdx); take.end = elapsed; take.hits = Math.max(take.hits, vIdx);
+    if (vIdx >= words.length) count('finished-with-voice');
   }
+  showLive(sp.slice(-5).map(t => t.n).join(' '));
 }
 const VOICE_ERR = {
   network: 'Voice follow can’t reach your browser’s speech service. Check your internet, or ' + PLAY + ' to auto-scroll.',
@@ -755,46 +828,152 @@ function startVoice() {
   if (!words.length) { toast('There are no words to follow in this script'); return; }
   try {
     rec = new SR(); rec.continuous = true; rec.interimResults = true; rec.lang = S.lang === 'hinglish' ? 'hi-IN' : S.lang;
-    finals = []; interim = []; cut = 0; netFails = 0; stopGlide();
+    finals = []; interim = []; cut = 0; netFails = 0; movedAt = 0; seek = false; dragFrom = null; stopGlide();
+    Object.assign(mic, { ready: false, words: false, last: performance.now(), sound: 0, event: performance.now(), stopped: '' }); lastWords = 'start reading…';
+    const note = f => () => { if (rec !== mine) return; mic.event = performance.now(); f(); showLive(); };
+    rec.onstart = rec.onaudiostart = note(() => { mic.ready = true; });
+    rec.onspeechstart = note(() => { mic.ready = true; mic.sound = performance.now(); });
+    rec.onspeechend = note(() => { mic.sound = 0; });
     const mine = rec; let heard = false, began = performance.now(), deaths = 0;
     rec.onresult = e => {
       if (rec !== mine) return;
-      heard = true; netFails = 0; interim = [];
+      heard = true; netFails = 0; interim = []; mic.ready = mic.words = true; mic.last = mic.event = performance.now(); if (mic.sound) mic.sound = mic.last;
       for (let i = e.resultIndex; i < e.results.length; i++) {
         const t = e.results[i][0].transcript.split(/\s+/).map(Voice.token).filter(Boolean);
         if (e.results[i].isFinal) { finals.push(...t); if (!voicePaused) take.said.push(...t.map(x => x.n)); } else interim.push(...t);
       }
+      if (heardLen() > 2 && !store.get('prompter.micok', 0)) store.set('prompter.micok', 1);
       onSpeech();
     };
     rec.onerror = e => {
       if (rec !== mine) return;
       if (e.error === 'no-speech' || e.error === 'aborted') return;
-      if (e.error === 'network' && navigator.onLine !== false && ++netFails < 3) return;
+      if (e.error === 'network' && (++netFails, mic.words || (navigator.onLine !== false && netFails < 3))) { showLive(); return; } // once it has worked, keep trying
+      store.set('prompter.micok', 0); // show the voice check again next time
       toast(VOICE_ERR[e.error] || (inFrame ? 'Voice follow can’t use the mic in this preview. Open Prompter in its own tab.' : 'Microphone access was blocked. Allow it in your browser’s site settings.'));
-      stopVoice();
+      voiceFailed();
     };
     rec.onend = () => {
       if (rec !== mine) return;
+      mic.sound = 0; mic.event = performance.now();
       finals.push(...interim); interim = [];
-      deaths = !heard && performance.now() - began < 1500 ? deaths + 1 : 0;
-      if (deaths >= 6) { toast('Voice follow keeps stopping. Close other tabs that use the microphone, or ' + PLAY + ' to auto-scroll.'); stopVoice(); return; }
-      setTimeout(() => { if (voiceOn && rec === mine) { heard = false; began = performance.now(); try { mine.start(); } catch (e) {} } }, netFails ? 600 : 50 + deaths * 250);
+      deaths = !heard && !netFails && performance.now() - began < 1500 ? deaths + 1 : 0;
+      if (deaths >= 6) { toast('Voice follow keeps stopping. Close other tabs that use the microphone, or ' + PLAY + ' to auto-scroll.'); voiceFailed(); return; }
+      setTimeout(() => { if (voiceOn && rec === mine) { heard = false; began = performance.now(); try { mine.start(); } catch (e) {} } }, netFails ? Math.min(600 * netFails, 4000) : 50 + deaths * 250);
     };
     rec.start();
   } catch (e) { toast('Couldn’t start the microphone'); rec = null; return; }
   if (playing || cd) { if (cd) { cd.w.clearTimeout(cd.t); cd = null; $('count').innerHTML = ''; } playing = false; }
-  voiceOn = true; voicePaused = false; count('start-voice');
+  voiceOn = true; voicePaused = false; P.classList.add('voice'); count('start-voice');
   vIdx = anchorWord(); if (pos < 4) { vIdx = 0; elapsed = 0; resetTake(); } markSaid(vIdx);
-  $('live').hidden = false; $('heard').textContent = 'start reading…';
+  $('live').hidden = false; showLive();
   $('voiceBtn').classList.add('on'); updPlay(); poke();
 }
+// A failure stays on screen until voice is started again, playback starts, or the prompter closes.
+function voiceFailed() { stopVoice(); mic.stopped = TOUCH ? 'tap the mic to try again' : 'press V to try again'; $('live').hidden = false; showLive(); }
 function stopVoice() {
+  mic.stopped = ''; if (!voiceOn) $('live').hidden = true;
   if (!voiceOn && !rec) return;
-  voiceOn = false; voicePaused = false; target = null;
+  voiceOn = false; voicePaused = false; target = null; dragFrom = null; P.classList.remove('voice');
   if (rec) { rec.onend = null; try { rec.abort(); } catch (e) {} rec = null; }
   $('live').hidden = true; $('voiceBtn').classList.remove('on'); updPlay();
 }
 function toggleVoice() { voiceOn ? stopVoice() : startVoice(); }
+
+/* ---------- voice check: only recognised words count as working, not sound ---------- */
+const CHECK_ERR = {
+  'not-allowed': inFrame ? 'The mic can’t be used in this preview. Open Prompter in its own tab.' : 'The microphone is blocked. Allow it in your browser’s settings for this site, then try again.',
+  'service-not-allowed': 'Speech recognition is turned off in this browser or device. Turn it on, or open Prompter in Chrome, Edge or Safari.',
+  'audio-capture': 'No microphone found. Connect one, then try again.',
+  network: 'Your browser can’t reach its speech service. Check your internet, or try Chrome or Edge.',
+  'language-not-supported': 'This browser can’t listen in that language. Pick another one below.'
+};
+let chk = null;
+function startWithVoice() {
+  if (!SR) { openPrompter(); return; }
+  openPrompter(); if (!open) return;
+  if (!words.length || store.get('prompter.micok', 0)) { startVoice(); return; }
+  const n = Math.min(words.length, 10);
+  $('micLine').innerHTML = wordEls.slice(0, n).map(e => `<span>${esc(e.textContent)}</span>`).join(' ') + (words.length > n ? ' …' : '');
+  if (!$('micLang').options.length) $('micLang').append(...[...$('panel').querySelector('select').options].map(o => o.cloneNode(true)));
+  $('micLang').value = S.lang;
+  modal('mic', true); listen(); $('micGo').focus();
+}
+function listen() {
+  quiet();
+  const me = chk = { rec: null, n: Math.min(words.length, 10), hit: new Set(), finals: [], interim: [], state: 'start', at: performance.now(), on: 0, net: 0, fails: 0, got: false, t: 0 };
+  [...$('micLine').children].forEach(s => s.classList.remove('ok'));
+  const r = me.rec = new SR(); r.continuous = true; r.interimResults = true; r.lang = S.lang === 'hinglish' ? 'hi-IN' : S.lang;
+  const live = f => e => { if (chk === me) { f(e); paintCheck(); } };
+  r.onaudiostart = live(() => { me.on = me.on || performance.now(); if (me.state === 'start') me.state = 'on'; });
+  r.onsoundstart = r.onspeechstart = live(() => { me.on = me.on || performance.now(); if (me.state === 'start' || me.state === 'on') me.state = 'sound'; });
+  r.onresult = live(e => {
+    me.got = true; me.net = 0; me.interim = [];
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      const t = e.results[i][0].transcript.split(/\s+/).filter(x => Voice.norm(x));
+      (e.results[i].isFinal ? me.finals : me.interim).push(...t);
+    }
+    const all = me.finals.concat(me.interim); if (!all.length) return;
+    all.slice(-20).map(Voice.token).forEach(h => {
+      for (let i = 0; i < me.n; i++) if (!me.hit.has(i) && Voice.sim(h, words[i]) > .8) { me.hit.add(i); break; }
+    });
+    me.on = me.on || performance.now();
+    if (me.state !== 'ready') me.state = me.hit.size >= Math.min(3, me.n) ? 'ready' : 'words';
+  });
+  r.onerror = live(e => {
+    if (e.error === 'no-speech' || e.error === 'aborted' || me.state === 'ready') return;
+    if (e.error === 'network' && navigator.onLine !== false && ++me.net < 3) return;
+    me.state = 'error'; me.msg = CHECK_ERR[e.error] || 'Your browser couldn’t start listening. Try again.';
+  });
+  r.onend = live(() => {
+    me.finals.push(...me.interim); me.interim = [];
+    if (me.state === 'error') return;
+    if (!me.got && !me.on && ++me.fails >= 6) { me.state = 'error'; me.msg = 'Listening keeps stopping. Close other tabs or apps that use the microphone, then try again.'; return; }
+    setTimeout(() => { if (chk === me && me.state !== 'error') try { r.start(); } catch (x) {} }, 250);
+  });
+  try { r.start(); } catch (e) { me.state = 'error'; me.msg = 'Your browser couldn’t start listening. Try again.'; }
+  me.t = setInterval(paintCheck, 500); paintCheck();
+}
+function paintCheck() {
+  const c = chk; if (!c) return;
+  const now = performance.now(), slow = c.on && now - c.on > 9000, s = c.state, heard = c.finals.concat(c.interim);
+  const say = s === 'error' ? c.msg
+    : s === 'ready' ? 'It works. Your words are being recognised.'
+    : s === 'words' ? (heard.length >= 8 ? 'I get words, but they don’t match the line. Read it aloud, or check the language below.' : 'Words are coming through. Keep reading.')
+    : s === 'sound' ? (slow ? 'There’s sound, but no words yet. Move closer, or check the language below.' : 'I hear sound. Waiting for words.')
+    : s === 'on' ? (slow ? 'Nothing heard yet. Check that your mic isn’t muted and that it’s the right one.' : 'The microphone is on. Start reading.')
+    : now - c.at > 1500 ? 'Waiting for the microphone. If your browser asks, choose Allow.' : 'Starting the microphone…';
+  $('mic').dataset.s = s;
+  if ($('micState').textContent !== say) $('micState').textContent = say;
+  $('micHeard').textContent = heard.length ? 'Heard: ' + heard.slice(-7).join(' ') : '';
+  [...$('micLine').children].forEach((el, i) => el.classList.toggle('ok', c.hit.has(i)));
+  const go = s === 'ready' ? 'Start reading' : s === 'error' ? 'Try again' : 'Skip check';
+  if ($('micGo').textContent !== go) { $('micGo').textContent = go; $('micGo').classList.toggle('primary', s === 'ready' || s === 'error'); }
+}
+// Stops the check's recogniser, then calls back once the browser has let go of the mic.
+function quiet(then) {
+  const c = chk; chk = null;
+  if (!c) { if (then) then(); return; }
+  clearInterval(c.t);
+  let done = false; const go = () => { if (!done) { done = true; if (then) then(); } };
+  c.rec.onend = go; try { c.rec.abort(); } catch (e) {}
+  setTimeout(go, 400);
+}
+function endCheck(then) { modal('mic', false); if ($('mic').contains(document.activeElement)) document.activeElement.blur(); quiet(then); }
+$('micGo').addEventListener('click', () => {
+  if (!chk) return;
+  if (chk.state === 'error') { listen(); return; }
+  if (chk.state === 'ready') store.set('prompter.micok', 1); // a skipped check comes back until voice has really worked
+  endCheck(() => { if (open && !voiceOn) startVoice(); });
+});
+$('micNo').addEventListener('click', () => endCheck());
+$('micX').addEventListener('click', () => { endCheck(); closePrompter(); });
+$('micLang').addEventListener('change', e => { S.lang = e.target.value; saveS(); syncPanel(); listen(); });
+if (!SR) { // no speech recognition here, so don't offer it
+  $('voiceStart').hidden = true; $('startBtn').classList.add('primary'); $('startBtn').lastChild.textContent = 'Start';
+  $('introTry').hidden = true; $('intro').querySelector('p').textContent = 'This browser can’t follow your voice, so the text will scroll at a steady pace. To follow your voice, open Prompter in Chrome, Edge or Safari.';
+  $('intro').querySelector('b').textContent = 'Your script, at a steady pace.';
+}
 
 /* ---------- floating window (Document Picture-in-Picture) ---------- */
 async function toggleFloat() {
@@ -833,10 +1012,23 @@ function poke() {
 P.addEventListener('mousemove', poke);
 P.addEventListener('touchstart', poke, { passive: true });
 P.addEventListener('wheel', poke, { passive: true });
-scroller.addEventListener('click', () => {
+// The word at a point on screen, or the nearest one on that line. -1 for empty space between lines.
+function wordAt(x, y) {
+  let best = -1, d = Infinity;
+  for (let i = 0; i < wordEls.length; i++) {
+    const r = wordEls[i].getBoundingClientRect(); if (y < r.top || y > r.bottom) continue;
+    const k = x < r.left ? r.left - x : x > r.right ? x - r.right : 0; if (k < d) { d = k; best = i; }
+  }
+  return best;
+}
+scroller.addEventListener('click', e => {
   const sel = textEl.ownerDocument.getSelection(); if (sel && String(sel)) return;
   if (!$('panel').hidden) { $('panel').hidden = true; $('panelBtn').classList.remove('on'); return; }
-  toggle();
+  const i = voiceOn ? wordAt(e.clientX, e.clientY) : -1;
+  if (i < 0) { toggle(); return; }
+  if (voicePaused) { voicePaused = false; updPlay(); }
+  continueFrom(i, true);
+  const el = wordEls[i]; el.classList.add('here'); setTimeout(() => el.classList.remove('here'), 900);
 });
 const ACTS = {
   restart, toggle, back: () => nudge(-1), fwd: () => nudge(1),
@@ -856,12 +1048,13 @@ $('hud').addEventListener('click', e => {
 });
 $('pClose').addEventListener('click', closePrompter);
 $('pFull').addEventListener('click', ACTS.full);
+$('pFloat').addEventListener('click', toggleFloat);
 document.addEventListener('fullscreenchange', () => { $('pFull').lastElementChild.textContent = document.fullscreenElement ? 'Exit full screen' : 'Full screen'; });
 
 function syncPanel() {
   const pn = $('panel');
   pn.querySelectorAll('input[type=range]').forEach(i => { i.value = S[i.dataset.k]; });
-  pn.querySelectorAll('input.sw').forEach(i => { i.checked = !!S[i.dataset.k]; });
+  pn.querySelectorAll('input.sw[data-k]').forEach(i => { i.checked = !!S[i.dataset.k]; });
   pn.querySelectorAll('.seg').forEach(g => g.querySelectorAll('button').forEach(b => { const on = String(S[g.dataset.k]) === b.dataset.v; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }));
   pn.querySelector('select').value = S.lang;
   const out = { fontSize: S.fontSize + ' px', lineHeight: S.lineHeight.toFixed(2), width: S.width + '%', wpm: S.wpm + ' words/min', guidePos: S.guidePos + '% from top', notchW: S.notchW + ' px', notchH: S.notchH + ' px' };
@@ -870,6 +1063,7 @@ function syncPanel() {
 const NUM = ['fontSize', 'lineHeight', 'width', 'wpm', 'guidePos', 'notchW', 'notchH', 'countdown'];
 $('panel').addEventListener('input', e => {
   const k = e.target.dataset.k; if (!k) return;
+  if (k === 'notch') { ACTS.notch(); e.target.checked = S.notch; return; }
   S[k] = e.target.type === 'checkbox' ? e.target.checked : NUM.includes(k) ? +e.target.value : e.target.value;
   if (k === 'lang' && voiceOn) { stopVoice(); startVoice(); }
   applyS({ anchor: k !== 'wpm' });
@@ -889,8 +1083,9 @@ function onKey(e) {
   const typing = tag === 'TEXTAREA' || tag === 'SELECT' || (tag === 'INPUT' && !/range|checkbox/.test(t.type));
   if (e.key === 'Escape' && !$('help').hidden) { modal('help', false); return; }
   if (e.key === 'Escape' && !$('report').hidden) { modal('report', false); return; }
+  if (e.key === 'Escape' && !$('mic').hidden) { endCheck(); closePrompter(); return; }
   if (e.key === 'Escape' && !$('sheet').hidden) { modal('sheet', false); return; }
-  if (mod && e.key === 'Enter') { e.preventDefault(); open ? toggle() : openPrompter(); return; }
+  if (mod && e.key === 'Enter') { e.preventDefault(); open ? toggle() : startWithVoice(); return; }
   if (!open) { if (e.key === '?' && !typing) showHelp(); return; }
   if (typing && e.key !== 'Escape') return;
   if ((e.key === ' ' || e.key === 'Enter') && t && t.closest && t.closest('button,a,input,label')) return; // let the focused control work
@@ -915,6 +1110,10 @@ window.addEventListener('resize', () => { clearTimeout(rT); rT = setTimeout(() =
 document.addEventListener('fullscreenchange', () => setTimeout(() => keepAnchor(() => {}), 60));
 
 /* ---------- boot ---------- */
+// Rarely used choices show only to people who already use them.
+if (!['round', 'mono'].includes(S.font)) $('panel').querySelectorAll('[data-v=round],[data-v=mono]').forEach(b => b.remove());
+if (!S.mirrorY) $('panel').querySelector('[data-k=mirrorY]').closest('.row').remove();
+if (S.lang !== 'hinglish') $('panel').querySelector('option[value=hinglish]').remove();
 loadEditor(); syncPanel(); syncGoal();
 if (!store.get('prompter.intro', 0) && !location.hash.startsWith('#s=')) $('intro').hidden = false;
 $('app').classList.add('ready');

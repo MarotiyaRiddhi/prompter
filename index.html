@@ -12,7 +12,7 @@
 <link rel="canonical" href="https://marotiyariddhi.github.io/prompter/">
 <meta property="og:type" content="website"><meta property="og:url" content="https://marotiyariddhi.github.io/prompter/">
 <meta property="og:title" content="Prompter: a teleprompter that keeps your place when you go off script"><meta property="og:description" content="Add your own words, pause or skip a line, and your script waits for you, then picks up where you left off. Free, in your browser, no signup.">
-<meta property="og:image" content="https://marotiyariddhi.github.io/prompter/og.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="Go off script. It keeps your place.">
+<meta property="og:image" content="https://marotiyariddhi.github.io/prompter/og.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="Speak naturally. It keeps your place.">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#1e1e20">
 <link rel="manifest" href="manifest.webmanifest">
@@ -93,6 +93,7 @@ kbd{color:var(--ink);font:500 11px var(--sf);padding:1px 5px;border-radius:4px;b
   .only-s{display:flex!important;padding-bottom:0!important}.only-s+.sb-foot{border-top:0;padding-top:6px}.ghost{height:38px}
   #body{padding:22px 18px 40px}
   #intro{flex-wrap:wrap}#intro div{flex:1 0 100%}
+  #startBtn span{display:none}#startBtn.primary span{display:inline}
 }
 </style>
 
@@ -119,11 +120,12 @@ kbd{color:var(--ink);font:500 11px var(--sf);padding:1px 5px;border-radius:4px;b
       <button class="btn" id="shareBtn" title="Copy a link that opens this script on another device">Share</button>
       <button class="btn hide-s" id="copyBtn">Copy</button>
       <button class="btn hide-s" id="delBtn">Delete</button>
-      <button class="btn hide-s" id="floatStart" title="Open in a small window that stays on top of your call">Float over call</button>
-      <button class="btn primary" id="startBtn" title="Start prompting (Ctrl/⌘ + Enter)"><svg viewBox="0 0 24 24"><path d="M7 4.5v15l12.5-7.5z" fill="currentColor"/></svg>Start</button>
+      <button class="btn hide-s" id="floatStart" title="On a call? This opens a small window that stays on top of Meet or Zoom">Float over call</button>
+      <button class="btn" id="startBtn" title="Start without voice. The text scrolls at a steady pace" aria-label="Auto-scroll, start without voice"><svg viewBox="0 0 24 24"><path d="M7 4.5v15l12.5-7.5z" fill="currentColor"/></svg><span>Auto-scroll</span></button>
+      <button class="btn primary" id="voiceStart" title="Start, and follow my voice (Ctrl/⌘ + Enter)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg><span>Start with voice</span></button>
     </header>
     <section id="editor">
-      <div id="intro" hidden><div><b>Go off script. It keeps your place.</b><p>It follows your voice, waits while you add your own words, then picks up where you left off. No signup, and your scripts are saved only in this browser.</p></div><button class="btn primary" id="introTry">Try it with your voice</button><button class="icon-btn" id="introX" aria-label="Dismiss" title="Dismiss"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button></div>
+      <div id="intro" hidden><div><b>Speak naturally. It keeps your place.</b><p>It follows your voice, waits while you add your own words, then picks up where you left off. No signup, and your scripts are saved only in this browser.</p></div><button class="btn primary" id="introTry">Try it with your voice</button><button class="icon-btn" id="introX" aria-label="Dismiss" title="Dismiss"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button></div>
       <textarea id="body" aria-label="Script" spellcheck="true" placeholder="Write or paste your script here…"></textarea>
       <footer class="status"><span id="stats"></span><span class="hide-s on-keys"><kbd>Ctrl/⌘</kbd> + <kbd>Enter</kbd> to start · <kbd>?</kbd> shortcuts</span></footer>
     </section>
@@ -151,6 +153,9 @@ kbd{color:var(--ink);font:500 11px var(--sf);padding:1px 5px;border-radius:4px;b
 #text p.gap{height:calc(var(--lh) * .55em)}
 #text .w{transition:color .25s}
 #text .w.said{color:var(--pdim)}
+#prompter.voice #text p{cursor:pointer}
+#text .w.here{background:#ff9f0a;color:#000;border-radius:.15em}
+#live.lost i{background:#ff9f0a;animation:none}#live.lost span{color:#f5f5f7}
 #prompter.nosaid #text .w.said{color:inherit}
 #text .cue{display:inline-block;font-size:.5em;font-weight:600;font-style:italic;color:#ff9f0a;opacity:.85;vertical-align:middle;padding:0 .3em}
 #text .cue.now{background:#ff9f0a;color:#000;opacity:1;border-radius:.3em}
@@ -200,7 +205,13 @@ kbd{color:var(--ink);font:500 11px var(--sf);padding:1px 5px;border-radius:4px;b
 #prompter.idle #hud,#prompter.idle .ptop{opacity:0;pointer-events:none}
 #prompter.idle #hud{transform:translate(-50%,10px)}
 #prompter.idle,#prompter.idle #scroller{cursor:none}
-#prompter.compact .x{display:none}
+#prompter.compact .x{display:none}#prompter:not(.compact):not(.in-pip):not(.notch) :is(.only-c){display:none}
+@media (min-width:901px) and (min-height:481px){#prompter:not(.compact):not(.in-pip):not(.notch) #floatBtn{display:none}}@media (max-width:900px),(max-height:480px){#pFloat{display:none!important}}
+#pFloat{padding-left:14px!important}#pClose{margin-right:22px}#paceBox{display:flex;align-items:center;gap:2px}#prompter.voice #paceBox{display:none}
+.hb.vb{width:auto;display:flex;align-items:center;gap:5px;padding:0 11px 0 8px;margin:0 3px;border:.5px solid rgba(255,255,255,.16);white-space:nowrap;color:#d1d1d6}.hb.vb i,.hb.vb svg{display:block;width:18px;height:18px}.hb.vb em{font-style:normal}.hb.vb b{font-weight:600}
+.hb.vb.on{background:#1f7a37;border-color:transparent;color:#fff}.hb.vb.on:hover{background:#248c40}.hb.vb.on.paused{background:#8a5300}
+#prompter.compact .hb.vb{width:auto;padding:0 9px 0 6px}
+#more>summary{padding:11px 0 7px;font-weight:600;cursor:pointer}#more[open]>summary{border-bottom:.5px solid rgba(255,255,255,.07)}
 #prompter.compact #hud{bottom:10px;padding:4px;border-radius:14px}
 #prompter.compact .hb{width:32px;height:32px}
 #prompter.compact .hb.play{width:38px;height:38px}
@@ -209,7 +220,7 @@ kbd{color:var(--ink);font:500 11px var(--sf);padding:1px 5px;border-radius:4px;b
 #prompter.compact .tri{transform:scale(.7)}
 #prompter.compact #live{top:8px;right:8px}
 #prompter.compact #hint{font-size:12px;top:max(6px,calc(var(--gy) - var(--lhpx) * .5 - 28px))}
-@media (max-width:480px){#prompter.compact #hud{gap:0}#prompter.compact .hb{width:30px}#prompter #notchBtn{display:none}}
+@media (max-width:480px){#prompter.compact #hud{gap:0}#prompter.compact .hb{width:30px}#prompter .hb.vb em{display:none}#prompter.compact:not(.voice) .hb.txt{display:none}#prompter .spd{min-width:50px}#prompter .sep.only-c{display:none}}
 
 #prompter.notch{inset:0 auto auto 50%;width:var(--nw);max-width:96vw;height:var(--nh);transform:translateX(-50%);border-radius:0 0 26px 26px;box-shadow:0 18px 50px rgba(0,0,0,.55)}
 #prompter.notch::before,#prompter.notch::after{content:"";position:absolute;top:0;width:18px;height:18px}
@@ -238,7 +249,7 @@ kbd{color:var(--ink);font:500 11px var(--sf);padding:1px 5px;border-radius:4px;b
 #panel select option{color:#000}
 .reset{width:100%;margin-top:10px;height:32px;border:0;border-radius:8px;background:rgba(255,255,255,.1);font-weight:500}
 .pdone{display:none}
-#prompter.compact #panel{inset:8px;width:auto;max-height:none}
+#prompter.compact #panel{inset:auto 8px 8px;width:auto;max-height:calc(100% - 16px)}
 /* On small screens Settings covers its own button, so it needs a way out. */
 #prompter.compact:not(.notch) .pdone{display:flex;justify-content:flex-end;position:sticky;top:-6px;z-index:1;margin:-6px -14px 0;padding:10px 14px 4px;background:#202023}.pdone .reset{width:auto;margin:0;padding:0 18px;height:40px}
 #prompter.notch #panel{top:calc(100% + 72px);bottom:auto;right:50%;transform:translateX(50%);max-height:calc(100vh - var(--nh) - 90px)}
@@ -256,60 +267,65 @@ kbd{color:var(--ink);font:500 11px var(--sf);padding:1px 5px;border-radius:4px;b
   <div class="ptop">
     <button id="pClose" title="Close (Esc)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg>Close</button>
     <button id="pFull" title="Full screen (F)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/></svg><span>Full screen</span></button>
+    <button id="pFloat" title="Opens a small window that stays on top of your call (P)">On a call? Float this over Meet or Zoom</button>
   </div>
   <div id="live" hidden><i></i><b id="liveState">Listening</b><span id="heard"></span></div>
   <div id="hud" role="toolbar" aria-label="Prompter controls">
     <button class="hb x" data-act="restart" data-ic="restart" title="Back to start (R)" aria-label="Back to start"></button>
-    <button class="hb" data-act="back" data-ic="back" title="Back (←)" aria-label="Back"></button>
+    <span class="sep x"></span>
+    <button class="hb" data-act="back" data-ic="back" title="Back two lines (←)" aria-label="Back two lines"></button>
     <button class="hb play" data-act="toggle" id="playBtn" data-ic="play" title="Play / pause (Space)" aria-label="Play"></button>
-    <button class="hb" data-act="fwd" data-ic="fwd" title="Forward (→)" aria-label="Forward"></button>
+    <button class="hb" data-act="fwd" data-ic="fwd" title="Forward two lines (→)" aria-label="Forward two lines"></button>
+    <button class="hb vb" data-act="voice" id="voiceBtn" title="Follow my voice, on / off (V)" aria-label="Voice off"><i data-ic="mic"></i><span><em>Voice </em><b id="voiceState">off</b></span></button>
     <span class="sep x"></span>
-    <button class="hb" data-act="slower" data-ic="minus" title="Slower (↓)" aria-label="Slower"></button>
-    <div class="spd"><b id="spd">140</b><small>words/min</small></div>
-    <button class="hb" data-act="faster" data-ic="plus" title="Faster (↑)" aria-label="Faster"></button>
-    <span class="sep x"></span>
-    <button class="hb txt x" data-act="smaller" title="Smaller text (−)" aria-label="Smaller text" style="font-size:12px">A</button>
-    <button class="hb txt x" data-act="bigger" title="Bigger text (+)" aria-label="Bigger text" style="font-size:18px">A</button>
-    <button class="hb x" data-act="mirror" id="mirBtn" data-ic="mirror" title="Mirror (M)" aria-label="Mirror"></button>
-    <button class="hb" data-act="voice" id="voiceBtn" data-ic="mic" title="Voice follow (V)" aria-label="Voice follow"></button>
-    <button class="hb" data-act="notch" id="notchBtn" data-ic="notch" title="Notch, inside this tab (N)" aria-label="Notch mode"></button>
-    <button class="hb" data-act="float" id="floatBtn" data-ic="pip" title="Float on top of other apps (P)" aria-label="Float window"></button>
+    <div id="paceBox" role="group" aria-label="Pace">
+      <button class="hb" data-act="slower" data-ic="minus" title="Slower (↓)" aria-label="Slower"></button>
+      <div class="spd"><b id="spd">140</b><small>words/min</small></div>
+      <button class="hb" data-act="faster" data-ic="plus" title="Faster (↑)" aria-label="Faster"></button>
+    </div>
+    <button class="hb txt" data-act="smaller" title="Smaller text (−)" aria-label="Smaller text" style="font-size:12px">A</button>
+    <button class="hb txt" data-act="bigger" title="Bigger text (+)" aria-label="Bigger text" style="font-size:18px">A</button>
+    <button class="hb on" data-act="mirror" id="mirBtn" data-ic="mirror" title="Mirrored. Press to turn off (M)" aria-label="Turn off mirror" hidden></button>
+    <button class="hb on" data-act="notch" id="notchBtn" data-ic="notch" title="Leave notch view (N)" aria-label="Leave notch view" hidden></button>
+    <button class="hb" data-act="float" id="floatBtn" data-ic="pip" title="Float over a call (P)" aria-label="Float window"></button>
     <button class="hb" data-act="panel" id="panelBtn" data-ic="sliders" title="Settings (S)" aria-label="Settings"></button>
-    <span class="sep x"></span>
     <div class="meta x"><b id="elapsed">0:00</b><small id="remain">−0:00 left</small></div>
-    <button class="hb" data-act="close" data-ic="close" title="Close (Esc)" aria-label="Close"></button>
+    <span class="sep only-c"></span>
+    <button class="hb only-c" data-act="close" data-ic="close" title="Close (Esc)" aria-label="Close"></button>
   </div>
 
   <div id="panel" hidden>
     <div class="pdone"><button class="reset" id="panelDone">Done</button></div>
+    <div class="row"><span>Voice language</span><select data-k="lang" aria-label="Voice language"><option value="en-US">English (US)</option><option value="en-IN">English (India)</option><option value="en-GB">English (UK)</option><option value="es-ES">Spanish</option><option value="fr-FR">French</option><option value="de-DE">German</option><option value="hi-IN">Hindi (beta)</option><option value="hinglish">Hinglish (beta)</option></select></div>
+    <div class="row"><label>Text size<small data-out="fontSize"></small></label><input type="range" data-k="fontSize" aria-label="Text size" min="20" max="140" step="2"></div>
+    <div class="row"><label>Pace<small data-out="wpm"></small></label><input type="range" data-k="wpm" aria-label="Pace in words per minute" min="40" max="260" step="5"></div>
+    <div class="row"><label for="goal">Finish in<small id="goalOut">sets the pace for you</small></label><input id="goal" type="text" placeholder="2:00" autocomplete="off"></div>
+    <details id="more"><summary>More settings</summary>
     <h2>Text</h2>
-    <div class="row"><label>Size<small data-out="fontSize"></small></label><input type="range" data-k="fontSize" aria-label="Text size" min="20" max="140" step="2"></div>
     <div class="row"><label>Line spacing<small data-out="lineHeight"></small></label><input type="range" data-k="lineHeight" aria-label="Line spacing" min="1" max="2" step="0.05"></div>
     <div class="row"><label>Width<small data-out="width"></small></label><input type="range" data-k="width" aria-label="Text width" min="40" max="100" step="1"></div>
     <div class="row"><span>Font</span><div class="seg" role="group" aria-label="Font" data-k="font"><button data-v="sans">Sans</button><button data-v="round">Round</button><button data-v="serif">Serif</button><button data-v="mono">Mono</button></div></div>
     <div class="row"><span>Align</span><div class="seg" role="group" aria-label="Alignment" data-k="align"><button data-v="left">Left</button><button data-v="center">Center</button></div></div>
     <div class="row"><span>Colors</span><div class="seg" role="group" aria-label="Colors" data-k="theme"><button data-v="dark">Dark</button><button data-v="light">Light</button><button data-v="amber">Amber</button></div></div>
+    <div class="row"><span>Dim words already said</span><input class="sw" type="checkbox" data-k="said" aria-label="Dim words already said"></div>
     <h2>Scrolling</h2>
-    <div class="row"><label>Pace<small data-out="wpm"></small></label><input type="range" data-k="wpm" aria-label="Pace in words per minute" min="40" max="260" step="5"></div>
-    <div class="row"><label for="goal">Finish in<small id="goalOut">sets the pace for you</small></label><input id="goal" type="text" placeholder="2:00" autocomplete="off"></div>
     <div class="row"><label>Reading line<small data-out="guidePos"></small></label><input type="range" data-k="guidePos" aria-label="Reading line position" min="15" max="60" step="1"></div>
     <div class="row"><span>Countdown</span><div class="seg" role="group" aria-label="Countdown" data-k="countdown"><button data-v="0">Off</button><button data-v="3">3 s</button><button data-v="5">5 s</button></div></div>
     <div class="row"><span>Reading guide</span><input class="sw" type="checkbox" data-k="guide" aria-label="Reading guide"></div>
     <div class="row"><span>Fade edges</span><input class="sw" type="checkbox" data-k="fade" aria-label="Fade edges"></div>
-    <h2>Mirror</h2>
+    <h2>Mirror, for teleprompter glass</h2>
     <div class="row"><span>Flip horizontally</span><input class="sw" type="checkbox" data-k="mirrorX" aria-label="Flip horizontally"></div>
     <div class="row"><span>Flip vertically</span><input class="sw" type="checkbox" data-k="mirrorY" aria-label="Flip vertically"></div>
-    <h2>Voice follow</h2>
-    <div class="row"><span>Language</span><select data-k="lang" aria-label="Voice language"><option value="en-US">English (US)</option><option value="en-IN">English (India)</option><option value="en-GB">English (UK)</option><option value="es-ES">Spanish</option><option value="fr-FR">French</option><option value="de-DE">German</option><option value="hi-IN">Hindi (beta)</option><option value="hinglish">Hinglish (beta)</option></select></div>
-    <div class="row"><span>Dim words already said</span><input class="sw" type="checkbox" data-k="said" aria-label="Dim words already said"></div>
-    <p class="tip">Your browser turns speech into text, and may use its maker’s online service to do it. Prompter itself never receives your audio or scripts.</p>
-    <h2><span class="on-keys">Notch &amp; floating window</span><span class="on-touch">Notch</span></h2>
-    <p class="tip on-touch">Notch shows the script in a small strip at the top of this page.</p>
-    <p class="tip on-keys">Float stays on top of other apps; drag it under your webcam. Notch stays inside this tab. If you share your whole screen, others may see either one, so share a single window or tab.</p>
+    <h2>Notch view</h2>
+    <p class="tip">Notch view shows the script in a small strip at the top of this tab.<span class="on-keys"> To stay on top of other apps, use Float instead. If you share your whole screen, others may see either one, so share a single window or tab.</span></p>
+    <div class="row"><span>Notch view</span><input class="sw" type="checkbox" data-k="notch" aria-label="Notch view"></div>
     <div class="row"><label>Notch width<small data-out="notchW"></small></label><input type="range" data-k="notchW" aria-label="Notch width" min="360" max="1000" step="10"></div>
     <div class="row"><label>Notch height<small data-out="notchH"></small></label><input type="range" data-k="notchH" aria-label="Notch height" min="110" max="420" step="10"></div>
+    <h2>Privacy</h2>
+    <p class="tip">Your browser turns speech into text, and may use its maker’s online service to do it. Prompter itself never receives your audio or scripts.</p>
     <div class="row" id="countRow" hidden><span>Send anonymous usage counts</span><input class="sw" type="checkbox" id="countSw" aria-label="Send anonymous usage counts"></div>
     <button class="reset" id="resetBtn">Reset to defaults</button>
+    </details>
   </div>
 </div>
 
@@ -329,6 +345,18 @@ body:has(#prompter:not([hidden]):not(.notch)) #toast{bottom:104px}
 .sheet p{margin:0 0 18px;color:var(--ink2)}
 .sheet .acts{display:flex;justify-content:flex-end;gap:8px}
 .btn.danger{background:#d32318;color:#fff}
+.mic-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}.sheet .mic-top h2{margin:0}
+.sheet #micAsk{margin-bottom:12px}
+#micLine{padding:14px 16px;border-radius:10px;background:#000;color:#fff;font:600 20px/1.45 var(--sf)}
+#micLine span.ok{color:#ff9f0a}
+#micStat{display:flex;align-items:flex-start;gap:9px;margin-top:14px;min-height:38px;line-height:19px}
+#micStat i{width:9px;height:9px;margin-top:5px;border-radius:50%;background:#8e8e93;flex:none}#micStat b{font-weight:600}
+#mic[data-s=on] #micStat i,#mic[data-s=sound] #micStat i,#mic[data-s=words] #micStat i{background:#ff9f0a;animation:pulse 1.4s ease-in-out infinite}
+#mic[data-s=ready] #micStat i{background:#30b14c}#mic[data-s=error] #micStat i{background:#ff453a}
+.sheet #micHeard{margin:0 0 12px 18px;min-height:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;direction:ltr}
+#micLangRow{display:flex;align-items:center;gap:8px;color:var(--ink2)}#micLangRow select{height:30px;padding:0 8px;border-radius:7px;border:.5px solid var(--line);background:var(--fill);color:var(--ink);font-size:13px}#micLangRow option{color:#000;background:#fff}
+#mic .sheet{max-height:calc(100vh - 16px);max-height:calc(100dvh - 16px);margin-top:min(10vh,calc((100vh - 470px) / 2));overflow:auto}@media (max-height:480px){#mic .sheet{margin-top:8px;width:min(600px,96vw);padding:12px 16px}#mic #micAsk{margin-bottom:6px}#micLine{padding:8px 12px;font-size:17px}#mic #micStat{margin-top:8px;min-height:20px}#mic #micHeard{margin-bottom:4px}#mic .mic-note{margin:6px 0 8px}}
+.sheet .mic-note{margin:12px 0 16px;font-size:12px}.mic-note a{color:inherit}
 .rep{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:14px 0}
 .rep div{background:var(--fill);border-radius:10px;padding:10px 12px}.rep b{display:block;font-size:22px;font-weight:650;font-variant-numeric:tabular-nums;letter-spacing:-.02em}.rep small{color:var(--ink2);font-size:12px}
 #repNotes{margin:0 0 18px;padding-left:18px;color:var(--ink2)}#repNotes li{margin:3px 0}
@@ -340,14 +368,24 @@ body:has(#prompter:not([hidden]):not(.notch)) #toast{bottom:104px}
 <div id="toast" class="glass" role="status" aria-live="polite"></div>
 <div id="floatNote" class="glass" hidden><span>Prompter is floating on top</span><button class="btn" id="bringBack">Bring back</button></div>
 <div class="scrim" id="sheet" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetT"><h2 id="sheetT">Delete this script?</h2><p id="sheetMsg">This can't be undone.</p><div class="acts"><button class="btn" id="sheetNo">Cancel</button><button class="btn danger" id="sheetOk">Delete</button></div></div></div>
+<div class="scrim" id="mic" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="micT"><div class="mic-top"><h2 id="micT">Quick voice check</h2><button class="icon-btn" id="micX" aria-label="Close" title="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button></div>
+  <p id="micAsk">Read this out loud. Each word turns orange when your browser recognises it.</p>
+  <div id="micLine"></div>
+  <div id="micStat"><i></i><b id="micState" role="status"></b></div>
+  <p id="micHeard"></p>
+  <label id="micLangRow">I’m speaking <select id="micLang" aria-label="Language you’re speaking"></select></label>
+  <p class="mic-note">Your browser turns speech into text, sometimes using its maker’s servers. Prompter doesn’t record it. <a href="privacy.html" target="_blank" rel="noopener">Privacy</a></p>
+  <div class="acts"><button class="btn" id="micNo">Use auto-scroll</button><button class="btn" id="micGo">Skip check</button></div></div></div>
 <div class="scrim" id="report" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="repT"><h2 id="repT">Your take</h2>
   <div class="rep"><div><b id="repTime"></b><small>time</small></div><div><b id="repWpm"></b><small>words/min</small></div><div><b id="repFill"></b><small>extra fillers</small></div></div>
   <ul id="repNotes"></ul>
   <div class="acts"><button class="btn" id="repCopy">Copy result</button><button class="btn" id="repAgain">Go again</button><button class="btn primary" id="repOk">Done</button></div></div></div>
 <div class="scrim" id="help" hidden><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="helpT"><h2 id="helpT">Keyboard shortcuts</h2>
   <div class="keys">
-    <kbd>Ctrl/⌘ + Enter</kbd><span>Start prompting</span>
-    <kbd>Space</kbd><span>Play / pause (click the text works too)</span>
+    <kbd>Ctrl/⌘ + Enter</kbd><span>Start with voice</span>
+    <kbd>Space</kbd><span>Play / pause</span>
+    <kbd>Click a line</kbd><span>With voice on, continue from there. Otherwise, play / pause</span>
+    <kbd>Scroll</kbd><span>Move to another part, then carry on reading</span>
     <kbd>↑ ↓</kbd><span>Faster / slower</span>
     <kbd>← →</kbd><span>Jump back / forward two lines (presentation clickers too)</span>
     <kbd>+ −</kbd><span>Bigger / smaller text</span>
@@ -362,6 +400,6 @@ body:has(#prompter:not([hidden]):not(.notch)) #toast{bottom:104px}
   </div>
   <div class="acts"><button class="btn primary" id="helpOk">Done</button></div></div></div>
 
-<script src="app.js?v=9"></script>
+<script src="app.js?v=13"></script>
 </body>
 </html>
