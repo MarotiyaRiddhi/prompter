@@ -270,7 +270,7 @@ function pull() {
 }
 window.addEventListener('storage', e => { if (e.key === 'prompter.scripts') pull(); });
 window.addEventListener('pagehide', flush);
-document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); else { pull(); awake(); } });
+document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); else { pull(); awake(); if (resume && open && !playing && !voiceOn) startVoice(); } });
 
 const app = $('app'), titleEl = $('title'), bodyEl = $('body');
 
@@ -873,8 +873,10 @@ function startVoice() {
   $('voiceBtn').classList.add('on'); updPlay(); poke();
 }
 // A failure stays on screen until voice is started again, playback starts, or the prompter closes.
-function voiceFailed() { stopVoice(); mic.stopped = TOUCH ? 'tap the mic to try again' : 'press V to try again'; $('live').hidden = false; showLive(); }
+let resume = false; // the mic was taken while this tab was in the background, for example by a phone call
+function voiceFailed() { const away = document.hidden && mic.words; stopVoice(); resume = away; mic.stopped = TOUCH ? 'tap the mic to try again' : 'press V to try again'; $('live').hidden = false; showLive(); }
 function stopVoice() {
+  resume = false;
   mic.stopped = ''; if (!voiceOn) $('live').hidden = true;
   if (!voiceOn && !rec) return;
   voiceOn = false; voicePaused = false; target = null; dragFrom = null; P.classList.remove('voice');

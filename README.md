@@ -42,7 +42,7 @@ A teleprompter that keeps your place when you go off script. It follows your voi
 
 Upload every file to a public GitHub repo, then open **Settings → Pages** and deploy from the `main` branch, `/ (root)` folder.
 
-When you change `app.js`, raise the version number in three places so visitors get the new copy: `app.js?v=14` in `index.html`, and both `v14` and `?v=14` in `sw.js`.
+When you change `app.js`, raise the version number in three places so visitors get the new copy: `app.js?v=15` in `index.html`, and both `v15` and `?v=15` in `sw.js`.
 
 ## Count visitors
 
